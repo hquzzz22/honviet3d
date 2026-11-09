@@ -1,0 +1,2326 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArtifactObject,
+  CharacterProfile,
+  HeritageCategoryId,
+  ProvinceSpace,
+  QuizQuestion,
+  SoundPreset,
+  VisualType,
+} from "@/types/heritage";
+import {
+  PROVINCE_LANDMARK_IMAGES,
+  getArtifactPhoto,
+} from "@/lib/landmark-images";
+import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  ClipboardList,
+  Database,
+  Edit3,
+  HelpCircle,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Users,
+  X,
+  Image as ImageIcon,
+  Play,
+} from "lucide-react";
+
+type AdminTab =
+  | "overview"
+  | "provinces"
+  | "artifacts"
+  | "characters_quizzes"
+  | "surveys_progress";
+
+interface SurveyRecord {
+  _id: string;
+  interestLevel: string;
+  retentionLevel: string;
+  usabilityLevel: string;
+  participantRole: string;
+  createdAt?: string;
+}
+
+interface ProgressRecord {
+  sessionId: string;
+  selectedCharacterId: string;
+  visitedProvinces: string[];
+  discoveredArtifacts: string[];
+  unlockedBadges: string[];
+  score: number;
+  updatedAt?: string;
+}
+
+const CATEGORY_LABELS: Record<HeritageCategoryId, string> = {
+  architecture: "Kiến trúc truyền thống",
+  music: "Âm nhạc & Diễn xướng",
+  festival: "Lễ hội & Nghi lễ",
+  costume: "Trang phục & Thổ cẩm",
+  craft: "Thủ công & Ẩm thực",
+  knowledge: "Tri thức dân gian & Lịch sử",
+};
+
+const VISUAL_TYPE_OPTIONS: { value: VisualType; label: string }[] = [
+  { value: "nha-rong", label: "Nhà Rông Tây Nguyên" },
+  { value: "nha-dai", label: "Nhà Dài Ê Đê" },
+  { value: "imperial-palace", label: "Kiến trúc Cung đình / Ngọ Môn" },
+  { value: "cham-tower", label: "Tháp Chăm Ponagar" },
+  { value: "gong-set", label: "Bộ Cồng Chiêng" },
+  { value: "drum-ceremonial", label: "Trống Lễ hội / Trống Chầu" },
+  { value: "zither-instrument", label: "Đàn Tranh / Nhạc cụ dây" },
+  { value: "flute-bamboo", label: "Sáo / Khèn bầu" },
+  { value: "brocade-costume", label: "Trang phục Thổ cẩm" },
+  { value: "imperial-robe", label: "Trang phục Cung đình / Áo dài" },
+  { value: "conical-hat", label: "Nón lá / Trang phục dân gian" },
+  { value: "wine-jar", label: "Ché rượu cần / Ẩm thực" },
+  { value: "rice-sheaf", label: "Bông lúa mới / Nông nghiệp" },
+  { value: "bamboo-basket", label: "Gùi tre đan / Thủ công" },
+  { value: "cay-neu", label: "Cây nêu lễ hội" },
+  { value: "wood-sculpture", label: "Tượng gỗ / Điêu khắc" },
+  { value: "dance-circle", label: "Vòng múa Xoang / Vũ điệu" },
+  { value: "kpan-bench", label: "Ghế dài Kpan" },
+  { value: "loom-frame", label: "Khung dệt thổ cẩm" },
+  { value: "dugout-canoe", label: "Thuyền độc mộc / Thuyền đua" },
+  { value: "water-wharf", label: "Bến nước buôn làng" },
+  { value: "baichoi-cards", label: "Thẻ Bài Chòi dân gian" },
+  { value: "stone-stele", label: "Bia đá lịch sử (Bia Vĩnh Lăng)" },
+  { value: "historical-relic", label: "Hiện vật lịch sử / Di tích" },
+  { value: "scroll-book", label: "Mộc bản / Thư tịch cổ" },
+  { value: "palanquin", label: "Kiệu rước lễ hội" },
+  { value: "village-communal-house", label: "Đình làng / Nhà cộng đồng" },
+];
+
+const SOUND_PRESET_OPTIONS: { value: SoundPreset; label: string }[] = [
+  { value: "gong-xodang", label: "Cồng chiêng Tây Nguyên" },
+  { value: "drum-festival", label: "Trống hội & Chiêng lệnh" },
+  { value: "dan-tranh-hue", label: "Nhã nhạc & Đàn tranh Huế" },
+  { value: "vigiam-song", label: "Dân ca Ví, Giặm Nghệ Tĩnh" },
+  { value: "baichoi-chant", label: "Hô thai Bài Chòi Trung Bộ" },
+  { value: "cham-music", label: "Trống Paranưng & Kèn Saranai Chăm" },
+  { value: "imperial-bell", label: "Chuông đồng & Khánh đá" },
+  { value: "pentatonic-flute", label: "Tiếng sáo trúc ngũ cung" },
+  { value: "loom-weave", label: "Tiếng thoi đưa khung dệt" },
+  { value: "craft-bamboo", label: "Tiếng đan lát thủ công" },
+  { value: "nature-harvest", label: "Âm thanh mùa gặt & Rừng núi" },
+  { value: "water-stream", label: "Tiếng suối nguồn & Bến nước" },
+  { value: "fire-crackle", label: "Tiếng lửa trại đêm hội" },
+  { value: "festive-cheer", label: "Không khí lễ hội rộn ràng" },
+];
+
+export default function AdminDashboardPage() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [loading, setLoading] = useState<boolean>(true);
+  const [toastMsg, setToastMsg] = useState<string>("");
+  const [adminUser, setAdminUser] = useState<{
+    username: string;
+    fullName: string;
+    role: string;
+  } | null>(null);
+
+  // Modal Đổi mật khẩu Admin
+  const [showPwdModal, setShowPwdModal] = useState<boolean>(false);
+  const [currentPassword, setCurrentPassword] = useState<string>("");
+  const [newPassword, setNewPassword] = useState<string>("");
+
+  // Dữ liệu từ MongoDB
+  const [provinces, setProvinces] = useState<ProvinceSpace[]>([]);
+  const [characters, setCharacters] = useState<CharacterProfile[]>([]);
+  const [quizBank, setQuizBank] = useState<QuizQuestion[]>([]);
+  const [surveys, setSurveys] = useState<SurveyRecord[]>([]);
+  const [userProgress, setUserProgress] = useState<ProgressRecord[]>([]);
+
+  // Bộ lọc cho tab Hiện vật
+  const [filterProvinceId, setFilterProvinceId] = useState<string>("all");
+  const [filterCategory, setFilterCategory] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  // Modal Chỉnh sửa / Thêm mới Địa phương
+  const [editingProvince, setEditingProvince] = useState<ProvinceSpace | null>(
+    null
+  );
+  const [isNewProvince, setIsNewProvince] = useState<boolean>(false);
+  const [coreValuesInput, setCoreValuesInput] = useState<string>("");
+
+  // Modal Chỉnh sửa / Thêm mới Hiện vật
+  const [editingArtifact, setEditingArtifact] = useState<{
+    provinceId: string;
+    artifact: ArtifactObject;
+    isNew: boolean;
+  } | null>(null);
+
+  // Modal Chỉnh sửa / Thêm mới Câu hỏi Trắc nghiệm
+  const [editingQuiz, setEditingQuiz] = useState<QuizQuestion | null>(null);
+
+  // State tải tệp ảnh/video lên server
+  const [uploadingImage, setUploadingImage] = useState<boolean>(false);
+
+  const handleUploadFile = async (
+    file: File,
+    onSuccess: (url: string) => void
+  ) => {
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        onSuccess(data.url);
+        showToast("Tải tệp tư liệu thực tế lên thành công!");
+      } else {
+        alert(data.error || "Lỗi tải tệp lên");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi kết nối khi tải tệp");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 3800);
+  };
+
+  const fetchAdminData = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin", {
+        cache: "no-store",
+        credentials: "include",
+      });
+      if (res.status === 401) {
+        window.location.href = "/admin/login";
+        return;
+      }
+      const data = await res.json();
+      if (data.unauthorized) {
+        window.location.href = "/admin/login";
+        return;
+      }
+      if (data.ok) {
+        if (data.admin) setAdminUser(data.admin);
+        setProvinces(data.provinces || []);
+        setCharacters(data.characters || []);
+        setQuizBank(data.quests?.quizBank || []);
+        setSurveys(data.surveys || []);
+        setUserProgress(data.userProgress || []);
+      }
+    } catch (e) {
+      console.error("Failed to fetch admin data", e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ action: "logout" }),
+    });
+    window.location.href = "/admin/login";
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "change_password",
+        currentPassword,
+        newPassword,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      showToast(data.message || "Đã đổi mật khẩu thành công!");
+      setShowPwdModal(false);
+      setCurrentPassword("");
+      setNewPassword("");
+    } else {
+      alert(data.error || "Lỗi đổi mật khẩu");
+    }
+  };
+
+  useEffect(() => {
+    fetchAdminData();
+  }, []);
+
+  const postAdminAction = async (action: string, payload: unknown) => {
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, payload }),
+    });
+    return res.json();
+  };
+
+  // =========================================================================
+  // HANDLERS: PROVINCES
+  // =========================================================================
+  const openEditProvince = (prov: ProvinceSpace) => {
+    setIsNewProvince(false);
+    setEditingProvince({ ...prov });
+    setCoreValuesInput(prov.coreValues.join(", "));
+  };
+
+  const openCreateProvince = () => {
+    setIsNewProvince(true);
+    const nextOrder = provinces.length + 1;
+    setEditingProvince({
+      id: `dia-phuong-${nextOrder}`,
+      order: nextOrder,
+      isPilot: false,
+      name: "",
+      subRegion: "Trung Bộ / Tây Nguyên",
+      filterGroup: "nam-trung-bo",
+      spaceTitle: "Không gian Văn hóa Truyền thống",
+      communityNote: "Tư liệu số hóa phục vụ giáo dục di sản địa phương.",
+      mapCoords: { x: 200, y: 260 },
+      themeColors: {
+        skyTop: "#1e3a8a",
+        skyBottom: "#f59e0b",
+        ground: "#3f2e21",
+        accent: "#fbbf24",
+      },
+      architectureType: "Kiến trúc truyền thống địa phương",
+      coreValues: ["Lễ hội truyền thống", "Nghề thủ công", "Tri thức dân gian"],
+      summary: "",
+      questHint: "Khám phá các hiện vật tiêu biểu trong không gian văn hóa.",
+      objects: [],
+    });
+    setCoreValuesInput("Lễ hội truyền thống, Nghề thủ công, Tri thức dân gian");
+  };
+
+  const handleSaveProvince = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingProvince) return;
+
+    const cleanValues = coreValuesInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (isNewProvince) {
+      const result = await postAdminAction("create_province", {
+        province: {
+          ...editingProvince,
+          coreValues: cleanValues,
+        },
+      });
+      if (result.ok) {
+        showToast(`Đã tạo mới địa phương "${editingProvince.name}" trong MongoDB!`);
+        setEditingProvince(null);
+        fetchAdminData();
+      } else {
+        alert(result.error || "Lỗi tạo địa phương");
+      }
+    } else {
+      const result = await postAdminAction("update_province", {
+        id: editingProvince.id,
+        updates: {
+          ...editingProvince,
+          coreValues: cleanValues,
+        },
+      });
+      if (result.ok) {
+        showToast(
+          `Đã lưu thay đổi địa phương "${editingProvince.name}" vào MongoDB!`
+        );
+        setEditingProvince(null);
+        fetchAdminData();
+      }
+    }
+  };
+
+  const handleDeleteProvince = async (prov: ProvinceSpace) => {
+    if (
+      !window.confirm(
+        `Bạn có chắc chắn muốn xóa địa phương "${prov.name}" khỏi MongoDB?`
+      )
+    )
+      return;
+    const result = await postAdminAction("delete_province", { id: prov.id });
+    if (result.ok) {
+      showToast(`Đã xóa địa phương "${prov.name}" khỏi MongoDB.`);
+      fetchAdminData();
+    }
+  };
+
+  // =========================================================================
+  // HANDLERS: ARTIFACTS
+  // =========================================================================
+  const openCreateArtifact = (defaultProvId?: string) => {
+    const targetProv =
+      defaultProvId && defaultProvId !== "all"
+        ? defaultProvId
+        : provinces[0]?.id || "quang-ngai";
+
+    setEditingArtifact({
+      provinceId: targetProv,
+      isNew: true,
+      artifact: {
+        id: `${targetProv}-art-${Date.now()}`,
+        name: "",
+        category: "craft",
+        icon: "🏺",
+        pos: { x: 0.5, y: 0.5 },
+        visualType: "historical-relic",
+        origin: "",
+        historyAndUse: "",
+        culturalMeaning: "",
+        festivalRole: "",
+        soundPreset: "imperial-bell",
+        videoUrl: "",
+        videoTitle: "",
+
+        soundSubtitle: "",
+        sourceNote:
+          "Mô hình minh họa học tập, biên soạn theo hồ sơ di sản văn hóa địa phương.",
+      },
+    });
+  };
+
+  const openEditArtifact = (provinceId: string, artifact: ArtifactObject) => {
+    setEditingArtifact({
+      provinceId,
+      isNew: false,
+      artifact: { ...artifact, pos: { ...artifact.pos } },
+    });
+  };
+
+  const handleSaveArtifact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingArtifact) return;
+
+    const action = editingArtifact.isNew ? "create_artifact" : "update_artifact";
+    const result = await postAdminAction(action, {
+      provinceId: editingArtifact.provinceId,
+      artifact: editingArtifact.artifact,
+    });
+
+    if (result.ok) {
+      showToast(
+        editingArtifact.isNew
+          ? `Đã thêm hiện vật "${editingArtifact.artifact.name}" vào MongoDB!`
+          : `Đã cập nhật hiện vật "${editingArtifact.artifact.name}" trong MongoDB!`
+      );
+      setEditingArtifact(null);
+      fetchAdminData();
+    } else {
+      alert(result.error || "Lỗi lưu hiện vật");
+    }
+  };
+
+  const handleDeleteArtifact = async (
+    provinceId: string,
+    artifact: ArtifactObject
+  ) => {
+    if (
+      !window.confirm(
+        `Xóa hiện vật "${artifact.name}" khỏi cơ sở dữ liệu MongoDB?`
+      )
+    )
+      return;
+    const result = await postAdminAction("delete_artifact", {
+      provinceId,
+      artifactId: artifact.id,
+    });
+    if (result.ok) {
+      showToast(`Đã xóa hiện vật "${artifact.name}" khỏi MongoDB.`);
+      fetchAdminData();
+    }
+  };
+
+  // =========================================================================
+  // HANDLERS: QUIZZES
+  // =========================================================================
+  const handleSaveQuiz = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingQuiz) return;
+    const result = await postAdminAction("save_quiz", { quiz: editingQuiz });
+    if (result.ok) {
+      showToast("Đã lưu câu hỏi trắc nghiệm vào MongoDB!");
+      setEditingQuiz(null);
+      fetchAdminData();
+    }
+  };
+
+  const handleDeleteQuiz = async (id: string) => {
+    if (!window.confirm("Xóa câu hỏi trắc nghiệm này khỏi MongoDB?")) return;
+    await postAdminAction("delete_quiz", { id });
+    showToast("Đã xóa câu hỏi trắc nghiệm.");
+    fetchAdminData();
+  };
+
+  const handleResetSeed = async () => {
+    if (
+      !window.confirm(
+        "Khôi phục toàn bộ 11 địa phương, 71 hiện vật, 4 nhân vật và bộ câu hỏi về dữ liệu gốc chuẩn tài liệu KHKT?"
+      )
+    )
+      return;
+    const result = await postAdminAction("reset_seed", {});
+    if (result.ok) {
+      showToast("Đã khôi phục dữ liệu gốc KHKT trong MongoDB thành công!");
+      fetchAdminData();
+    }
+  };
+
+  // Flatten artifacts for the Artifacts management tab
+  const allArtifacts = provinces.flatMap((prov) =>
+    (prov.objects || []).map((obj) => ({ prov, obj }))
+  );
+
+  const filteredArtifacts = allArtifacts.filter(({ prov, obj }) => {
+    const matchProv =
+      filterProvinceId === "all" || prov.id === filterProvinceId;
+    const matchCat =
+      filterCategory === "all" || obj.category === filterCategory;
+    const q = searchQuery.trim().toLowerCase();
+    const matchQuery =
+      !q ||
+      obj.name.toLowerCase().includes(q) ||
+      prov.name.toLowerCase().includes(q) ||
+      obj.culturalMeaning.toLowerCase().includes(q) ||
+      obj.origin.toLowerCase().includes(q);
+    return matchProv && matchCat && matchQuery;
+  });
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
+      {/* ====================================================================
+          SIDEBAR NAVIGATION
+          ==================================================================== */}
+      <aside className="w-full md:w-64 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-4 flex flex-col justify-between shrink-0">
+        <div className="space-y-6">
+          <div className="flex items-center justify-between md:block">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                <Database className="w-3 h-3" /> MongoDB CMS
+              </span>
+              <h1 className="font-display text-xl font-bold text-white mt-1.5">
+                HỒN VIỆT 3D Admin
+              </h1>
+              <p className="text-xs text-slate-400">
+                Quản trị dữ liệu Di sản số KHKT
+              </p>
+            </div>
+
+            <Link
+              href="/"
+              className="md:hidden inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Về Không Gian 3D
+            </Link>
+          </div>
+
+          <nav className="space-y-1.5">
+            <button
+              onClick={() => setActiveTab("overview")}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "overview"
+                  ? "bg-amber-400 text-slate-950"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Tổng Quan & Cơ Sở Dữ Liệu</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("provinces")}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "provinces"
+                  ? "bg-amber-400 text-slate-950"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <MapPin className="w-4 h-4" />
+                <span>Quản Lý Địa Phương</span>
+              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
+                {provinces.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("artifacts")}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "artifacts"
+                  ? "bg-amber-400 text-slate-950"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Layers className="w-4 h-4" />
+                <span>Quản Lý Hiện Vật</span>
+              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
+                {allArtifacts.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("characters_quizzes")}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "characters_quizzes"
+                  ? "bg-amber-400 text-slate-950"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <HelpCircle className="w-4 h-4" />
+                <span>Ngân Hàng Trắc Nghiệm</span>
+              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
+                {quizBank.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("surveys_progress")}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === "surveys_progress"
+                  ? "bg-amber-400 text-slate-950"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <ClipboardList className="w-4 h-4" />
+                <span>Khảo Sát & Tiến Trình</span>
+              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
+                {surveys.length}
+              </span>
+            </button>
+          </nav>
+        </div>
+
+        <div className="flex flex-col gap-2 pt-5 border-t border-slate-800 mt-4">
+          {adminUser && (
+            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 mb-1 flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div className="overflow-hidden">
+                <div className="text-xs font-bold text-white truncate">
+                  {adminUser.fullName}
+                </div>
+                <div className="text-[10px] text-emerald-400 font-mono">
+                  @{adminUser.username}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={() => setShowPwdModal(true)}
+            className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+            <span>Đổi mật khẩu Admin</span>
+          </button>
+
+          <Link
+            href="/"
+            className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+            <span>Xem Trang Người Dùng</span>
+          </Link>
+
+          <button
+            onClick={handleLogout}
+            className="w-full py-2.5 px-3 rounded-xl bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-500/30 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Đăng Xuất Tài Khoản</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ====================================================================
+          MAIN CONTENT AREA
+          ==================================================================== */}
+      <main className="flex-1 p-5 md:p-8 overflow-y-auto max-h-screen space-y-6">
+        {/* Toast Notification */}
+        {toastMsg && (
+          <div className="fixed top-4 right-4 z-50 bg-emerald-500 text-slate-950 font-bold text-xs px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{toastMsg}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="p-12 text-center text-slate-400 text-sm">
+            Đang tải dữ liệu từ cơ sở dữ liệu MongoDB (`mongodb://127.0.0.1:27017/honviet3d`)...
+          </div>
+        ) : (
+          <>
+            {/* ==============================================================
+                TAB 1: OVERVIEW
+                ============================================================== */}
+            {activeTab === "overview" && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-2xl md:text-3xl font-bold text-white">
+                      Tổng Quan Cơ Sở Dữ Liệu MongoDB
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Kết nối trực tiếp tới{" "}
+                      <code className="text-emerald-400">
+                        mongodb://127.0.0.1:27017/honviet3d
+                      </code>{" "}
+                      — Mọi chỉnh sửa tại đây sẽ cập nhật tức thì trên giao diện trải nghiệm.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      onClick={() => {
+                        setActiveTab("artifacts");
+                        openCreateArtifact();
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" /> Thêm Hiện Vật Mới
+                    </button>
+
+                    <button
+                      onClick={handleResetSeed}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-red-950/80 text-slate-300 hover:text-red-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Khôi phục dữ liệu gốc KHKT
+                    </button>
+                  </div>
+                </div>
+
+                {/* KPI Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <span className="text-[11px] text-slate-400">
+                      Địa phương (`provinces`)
+                    </span>
+                    <div className="font-display text-3xl font-bold text-amber-400 mt-1">
+                      {provinces.length}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <span className="text-[11px] text-slate-400">
+                      Hiện vật số hóa
+                    </span>
+                    <div className="font-display text-3xl font-bold text-emerald-400 mt-1">
+                      {allArtifacts.length}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <span className="text-[11px] text-slate-400">
+                      Câu hỏi trắc nghiệm
+                    </span>
+                    <div className="font-display text-3xl font-bold text-purple-400 mt-1">
+                      {quizBank.length}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <span className="text-[11px] text-slate-400">
+                      Phiên học (`user_progress`)
+                    </span>
+                    <div className="font-display text-3xl font-bold text-amber-300 mt-1">
+                      {userProgress.length}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <span className="text-[11px] text-slate-400">
+                      Khảo sát (`survey_responses`)
+                    </span>
+                    <div className="font-display text-3xl font-bold text-emerald-300 mt-1">
+                      {surveys.length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Breakdown by 6 Digitized Value Groups */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                  <h3 className="font-display text-lg font-bold text-white">
+                    Phân Bổ Hiện Vật Theo 6 Nhóm Giá Trị Số Hóa (Mục VI)
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {(Object.keys(CATEGORY_LABELS) as HeritageCategoryId[]).map(
+                      (catKey) => {
+                        const count = allArtifacts.filter(
+                          (a) => a.obj.category === catKey
+                        ).length;
+                        return (
+                          <div
+                            key={catKey}
+                            onClick={() => {
+                              setFilterCategory(catKey);
+                              setActiveTab("artifacts");
+                            }}
+                            className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-400/60 cursor-pointer flex items-center justify-between transition-colors"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-lg bg-amber-400/15 text-amber-400 flex items-center justify-center">
+                                <ModernCategoryIcon
+                                  category={catKey}
+                                  className="w-4 h-4"
+                                />
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-white">
+                                  {CATEGORY_LABELS[catKey]}
+                                </div>
+                                <div className="text-[10px] text-slate-400">
+                                  Mã nhóm: <code>{catKey}</code>
+                                </div>
+                              </div>
+                            </div>
+                            <span className="text-sm font-bold text-amber-400">
+                              {count} hiện vật
+                            </span>
+                          </div>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick Table of 11 Provinces */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-white">
+                      Danh Sách 11 Địa Phương Trong MongoDB
+                    </h3>
+                    <button
+                      onClick={() => setActiveTab("provinces")}
+                      className="text-xs font-semibold text-amber-400 hover:underline"
+                    >
+                      Quản lý chi tiết →
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-400 uppercase">
+                          <th className="py-2.5 px-3">TT</th>
+                          <th className="py-2.5 px-3">Địa phương</th>
+                          <th className="py-2.5 px-3">Không gian Lễ hội</th>
+                          <th className="py-2.5 px-3">Số hiện vật</th>
+                          <th className="py-2.5 px-3 text-right">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {provinces.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-800/40">
+                            <td className="py-2.5 px-3 font-bold text-amber-400">
+                              #{p.order}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-white">
+                              {p.name}{" "}
+                              {p.isPilot && (
+                                <span className="ml-1.5 text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">
+                                  Mẫu KHKT
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-300">
+                              {p.spaceTitle}
+                            </td>
+                            <td className="py-2.5 px-3 text-emerald-400 font-semibold">
+                              {p.objects?.length || 0} hiện vật
+                            </td>
+                            <td className="py-2.5 px-3 text-right space-x-2">
+                              <button
+                                onClick={() => openEditProvince(p)}
+                                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200 font-semibold transition-colors"
+                              >
+                                Sửa tỉnh
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setFilterProvinceId(p.id);
+                                  setActiveTab("artifacts");
+                                }}
+                                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 font-semibold transition-colors"
+                              >
+                                Xem hiện vật
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                TAB 2: PROVINCES MANAGEMENT
+                ============================================================== */}
+            {activeTab === "provinces" && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-2xl md:text-3xl font-bold text-white">
+                      Quản Lý Không Gian Địa Phương ({provinces.length})
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Chỉnh sửa tên không gian lễ hội, tóm tắt bối cảnh (Mục III), nhiệm vụ học tập và giá trị di sản cốt lõi (Mục IV).
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={openCreateProvince}
+                    className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" /> Thêm Địa Phương Mới
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {provinces.map((prov) => {
+                    const thumb =
+                      PROVINCE_LANDMARK_IMAGES[prov.id]?.thumb ||
+                      "/images/landmarks/overview.jpg";
+                    return (
+                      <div
+                        key={prov.id}
+                        className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between"
+                      >
+                        <div className="flex gap-4">
+                          <img
+                            src={thumb}
+                            alt={prov.name}
+                            className="w-28 h-24 rounded-xl object-cover border border-slate-700 shrink-0"
+                          />
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-amber-400">
+                                #{prov.order} • {prov.subRegion}
+                              </span>
+                              {prov.isPilot && (
+                                <span className="text-[10px] bg-amber-400 text-slate-950 font-bold px-2 py-0.5 rounded-full">
+                                  Mẫu KHKT
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-display text-lg font-bold text-white">
+                              {prov.name} – {prov.spaceTitle}
+                            </h3>
+                            <p className="text-xs text-slate-400 line-clamp-2">
+                              {prov.summary}
+                            </p>
+                            <div className="text-[11px] text-emerald-400 font-semibold pt-1">
+                              Đang lưu {prov.objects?.length || 0} hiện vật • ID:{" "}
+                              <code>{prov.id}</code>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex sm:flex-col justify-end gap-2 shrink-0">
+                          <button
+                            onClick={() => openEditProvince(prov)}
+                            className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> Sửa
+                          </button>
+                          <button
+                            onClick={() => {
+                              setFilterProvinceId(prov.id);
+                              setActiveTab("artifacts");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs"
+                          >
+                            Hiện vật ({prov.objects?.length || 0})
+                          </button>
+                          <button
+                            onClick={() => handleDeleteProvince(prov)}
+                            className="px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 text-red-300 font-semibold text-xs flex items-center justify-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Xóa
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                TAB 3: ARTIFACTS MANAGEMENT (FULL CRUD)
+                ============================================================== */}
+            {activeTab === "artifacts" && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-2xl md:text-3xl font-bold text-white">
+                      Quản Lý Kho Hiện Vật Số Hóa ({filteredArtifacts.length} /{" "}
+                      {allArtifacts.length})
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Thêm mới, chỉnh sửa nội dung lịch sử, ý nghĩa văn hóa, vai trò lễ hội, tọa độ ghim và âm thanh của từng hiện vật.
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => openCreateArtifact(filterProvinceId)}
+                    className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" /> Thêm Hiện Vật Mới
+                  </button>
+                </div>
+
+                {/* Filter Bar */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400 block mb-1">
+                      Lọc theo Địa phương
+                    </label>
+                    <select
+                      value={filterProvinceId}
+                      onChange={(e) => setFilterProvinceId(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      <option value="all">
+                        Tất cả {provinces.length} Địa phương ({allArtifacts.length} hiện vật)
+                      </option>
+                      {provinces.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.order}. {p.name} ({p.objects?.length || 0} hiện vật)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400 block mb-1">
+                      Lọc theo 6 Nhóm Giá trị Số hóa
+                    </label>
+                    <select
+                      value={filterCategory}
+                      onChange={(e) => setFilterCategory(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      <option value="all">Tất cả 6 Nhóm giá trị</option>
+                      {(
+                        Object.keys(CATEGORY_LABELS) as HeritageCategoryId[]
+                      ).map((cat) => (
+                        <option key={cat} value={cat}>
+                          {CATEGORY_LABELS[cat]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400 block mb-1">
+                      Tìm kiếm theo tên / nội dung
+                    </label>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Nhập tên hiện vật (VD: Cồng chiêng, Nhà rông, Bia Vĩnh Lăng)..."
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Artifacts List */}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {filteredArtifacts.map(({ prov, obj }) => {
+                    const photoUrl = getArtifactPhoto(
+                      obj.id,
+                      obj.visualType,
+                      prov.id,
+                      obj.imageUrl
+                    );
+                    return (
+                      <div
+                        key={obj.id}
+                        className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="h-36 bg-slate-950 relative overflow-hidden border-b border-slate-800">
+                            <img
+                              src={photoUrl}
+                              alt={obj.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
+                            <span className="absolute top-2.5 left-2.5 text-[10px] font-bold bg-slate-900/90 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
+                              {prov.name}
+                            </span>
+                            <span className="absolute top-2.5 right-2.5 text-[10px] font-semibold bg-slate-900/90 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full">
+                              {CATEGORY_LABELS[obj.category] || obj.category}
+                            </span>
+                            {obj.imageUrl ? (
+                              <span className="absolute bottom-2.5 right-2.5 text-[9px] font-bold bg-emerald-500/90 text-white px-2 py-0.5 rounded-full shadow">
+                                ✓ Ảnh thực tế
+                              </span>
+                            ) : (
+                              <span className="absolute bottom-2.5 right-2.5 text-[9px] font-medium bg-slate-800/80 text-slate-400 px-2 py-0.5 rounded-full">
+                                Ảnh mặc định
+                              </span>
+                            )}
+                            <div className="absolute bottom-2.5 left-3 flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                                <ModernCategoryIcon
+                                  visualType={obj.visualType}
+                                  category={obj.category}
+                                  className="w-3.5 h-3.5 stroke-[2]"
+                                />
+                              </div>
+                              <h3 className="font-display text-base font-bold text-white truncate">
+                                {obj.name}
+                              </h3>
+                            </div>
+                          </div>
+
+                          <div className="p-4 space-y-2 text-xs">
+                            <div>
+                              <span className="text-slate-400 font-semibold">
+                                Nguồn gốc:{" "}
+                              </span>
+                              <span className="text-slate-200 line-clamp-1">
+                                {obj.origin}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 font-semibold">
+                                Ý nghĩa văn hóa:{" "}
+                              </span>
+                              <p className="text-slate-300 line-clamp-2 mt-0.5">
+                                {obj.culturalMeaning}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="px-4 py-3 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-slate-400 truncate">
+                            Âm thanh: <code>{obj.soundPreset}</code>
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => openEditArtifact(prov.id, obj)}
+                              className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1"
+                            >
+                              <Edit3 className="w-3 h-3" /> Chỉnh sửa
+                            </button>
+                            <button
+                              onClick={() => handleDeleteArtifact(prov.id, obj)}
+                              className="p-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 text-red-300"
+                              title="Xóa hiện vật"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                TAB 4: QUIZ QUESTIONS MANAGEMENT
+                ============================================================== */}
+            {activeTab === "characters_quizzes" && (
+              <div className="space-y-6">
+                {/* Quizzes Section */}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="font-display text-2xl font-bold text-white">
+                        Quản Lý Ngân Hàng Câu Hỏi Trắc Nghiệm ({quizBank.length})
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Chỉnh sửa hoặc bổ sung câu hỏi kiểm tra kiến thức di sản văn hóa 11 địa phương.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() =>
+                        setEditingQuiz({
+                          id: `q-${Date.now()}`,
+                          province: "Quảng Ngãi",
+                          badgeTarget: "badge-xodang",
+                          question: "",
+                          options: ["", "", "", ""],
+                          correctIndex: 0,
+                          explanation: "",
+                        })
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" /> Thêm Câu Hỏi Mới
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {quizBank.map((q, idx) => (
+                      <div
+                        key={q.id}
+                        className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row justify-between gap-4"
+                      >
+                        <div className="space-y-2">
+                          <span className="text-[11px] font-bold uppercase text-amber-400">
+                            Câu {idx + 1} • {q.province}
+                          </span>
+                          <h4 className="text-sm font-bold text-white">
+                            {q.question}
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                            {q.options.map((opt, oIdx) => (
+                              <div
+                                key={oIdx}
+                                className={`px-2.5 py-1 rounded-lg border ${
+                                  oIdx === q.correctIndex
+                                    ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-300 font-semibold"
+                                    : "bg-slate-950 border-slate-800 text-slate-400"
+                                }`}
+                              >
+                                {String.fromCharCode(65 + oIdx)}. {opt}
+                              </div>
+                            ))}
+                          </div>
+                          <p className="text-xs text-slate-400">
+                            <strong>Giải thích:</strong> {q.explanation}
+                          </p>
+                        </div>
+
+                        <div className="flex sm:flex-col gap-2 shrink-0">
+                          <button
+                            onClick={() =>
+                              setEditingQuiz({
+                                ...q,
+                                options: [...q.options],
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs"
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            onClick={() => handleDeleteQuiz(q.id)}
+                            className="px-3 py-1.5 rounded-lg bg-red-950/60 text-red-300 font-semibold text-xs"
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                TAB 5: SURVEYS & STUDENT PROGRESS
+                ============================================================== */}
+            {activeTab === "surveys_progress" && (
+              <div className="space-y-8">
+                {/* Surveys Table */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                  <h2 className="font-display text-2xl font-bold text-white">
+                    Phiếu Khảo Sát Thực Nghiệm Người Dùng KHKT ({surveys.length})
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Dữ liệu thu thập từ phiếu khảo sát Pre-test / Post-test (Mục VIII.4) lưu trong collection <code>survey_responses</code>.
+                  </p>
+
+                  {surveys.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-400 bg-slate-950 rounded-xl">
+                      Chưa có phiếu khảo sát nào. Bạn có thể gửi thử từ mục Hồ Sơ KHKT trên trang chính.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-slate-400 uppercase">
+                            <th className="py-2.5 px-3">Đối tượng</th>
+                            <th className="py-2.5 px-3">Mức độ hứng thú</th>
+                            <th className="py-2.5 px-3">Khả năng ghi nhớ</th>
+                            <th className="py-2.5 px-3">Tính dễ sử dụng</th>
+                            <th className="py-2.5 px-3 text-right">Xóa</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800">
+                          {surveys.map((s) => (
+                            <tr key={s._id}>
+                              <td className="py-2.5 px-3 font-semibold text-amber-300">
+                                {s.participantRole}
+                              </td>
+                              <td className="py-2.5 px-3 text-white">
+                                {s.interestLevel}
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-300">
+                                {s.retentionLevel}
+                              </td>
+                              <td className="py-2.5 px-3 text-emerald-300">
+                                {s.usabilityLevel}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  onClick={async () => {
+                                    await postAdminAction("delete_survey", {
+                                      id: s._id,
+                                    });
+                                    fetchAdminData();
+                                  }}
+                                  className="text-red-400 hover:underline"
+                                >
+                                  Xóa
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* User Progress Table */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                  <h2 className="font-display text-2xl font-bold text-white flex items-center gap-2">
+                    <Users className="w-5 h-5 text-amber-400" />
+                    <span>
+                      Hồ Sơ Tiến Trình Học Tập (`user_progress`:{" "}
+                      {userProgress.length})
+                    </span>
+                  </h2>
+
+                  {userProgress.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-400 bg-slate-950 rounded-xl">
+                      Chưa có phiên học tập nào được ghi nhận.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-slate-400 uppercase">
+                            <th className="py-2.5 px-3">Mã Phiên (Session ID)</th>
+                            <th className="py-2.5 px-3">Nhân vật</th>
+                            <th className="py-2.5 px-3">Tỉnh đã đến</th>
+                            <th className="py-2.5 px-3">Hiện vật mở khóa</th>
+                            <th className="py-2.5 px-3">Huy hiệu</th>
+                            <th className="py-2.5 px-3">Điểm số</th>
+                            <th className="py-2.5 px-3 text-right">Thao tác</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800">
+                          {userProgress.map((u) => (
+                            <tr key={u.sessionId}>
+                              <td className="py-2.5 px-3 font-mono text-amber-300">
+                                {u.sessionId}
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-300">
+                                {u.selectedCharacterId}
+                              </td>
+                              <td className="py-2.5 px-3 text-white font-semibold">
+                                {u.visitedProvinces?.length || 0} tỉnh
+                              </td>
+                              <td className="py-2.5 px-3 text-emerald-400 font-semibold">
+                                {u.discoveredArtifacts?.length || 0} hiện vật
+                              </td>
+                              <td className="py-2.5 px-3 text-purple-300">
+                                {u.unlockedBadges?.length || 0} huy hiệu
+                              </td>
+                              <td className="py-2.5 px-3 font-bold text-amber-400">
+                                {u.score} điểm
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  onClick={async () => {
+                                    await postAdminAction("delete_progress", {
+                                      sessionId: u.sessionId,
+                                    });
+                                    fetchAdminData();
+                                  }}
+                                  className="text-red-400 hover:underline"
+                                >
+                                  Xóa
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* ====================================================================
+          MODAL 1: EDIT / CREATE PROVINCE
+          ==================================================================== */}
+      {editingProvince && (
+        <div
+          onClick={() => setEditingProvince(null)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveProvince}
+            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-display text-xl font-bold text-white">
+                {isNewProvince
+                  ? "Thêm Địa Phương Mới Vào MongoDB"
+                  : `Chỉnh Sửa Địa Phương: ${editingProvince.name}`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingProvince(null)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Mã ID (slug)
+                </label>
+                <input
+                  type="text"
+                  required
+                  disabled={!isNewProvince}
+                  value={editingProvince.id}
+                  onChange={(e) =>
+                    setEditingProvince({
+                      ...editingProvince,
+                      id: e.target.value,
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white disabled:opacity-50"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Tên Địa phương
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingProvince.name}
+                  onChange={(e) =>
+                    setEditingProvince({
+                      ...editingProvince,
+                      name: e.target.value,
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Thứ tự hiển thị
+                </label>
+                <input
+                  type="number"
+                  value={editingProvince.order}
+                  onChange={(e) =>
+                    setEditingProvince({
+                      ...editingProvince,
+                      order: Number(e.target.value),
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Tên Không gian Lễ hội / Văn hóa
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingProvince.spaceTitle}
+                  onChange={(e) =>
+                    setEditingProvince({
+                      ...editingProvince,
+                      spaceTitle: e.target.value,
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Tiểu vùng & Cộng đồng
+                </label>
+                <input
+                  type="text"
+                  value={editingProvince.subRegion}
+                  onChange={(e) =>
+                    setEditingProvince({
+                      ...editingProvince,
+                      subRegion: e.target.value,
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Mô tả bối cảnh tái hiện (Mục III)
+              </label>
+              <textarea
+                rows={3}
+                value={editingProvince.summary}
+                onChange={(e) =>
+                  setEditingProvince({
+                    ...editingProvince,
+                    summary: e.target.value,
+                  })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Nhiệm vụ gợi ý cho học sinh (Mục III)
+              </label>
+              <textarea
+                rows={2}
+                value={editingProvince.questHint}
+                onChange={(e) =>
+                  setEditingProvince({
+                    ...editingProvince,
+                    questHint: e.target.value,
+                  })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Các giá trị di sản trọng tâm (Mục IV - cách nhau bằng dấu phẩy)
+              </label>
+              <input
+                type="text"
+                value={coreValuesInput}
+                onChange={(e) => setCoreValuesInput(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Ảnh Toàn Cảnh Địa Phương (Hero Panorama/Photo)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="/images/landmarks/quang-ngai.jpg hoặc URL ảnh"
+                    value={editingProvince.heroImage || ""}
+                    onChange={(e) =>
+                      setEditingProvince({
+                        ...editingProvince,
+                        heroImage: e.target.value,
+                      })
+                    }
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                  <label className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl cursor-pointer text-slate-200 font-semibold flex items-center gap-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Tải ảnh</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          handleUploadFile(file, (url) => {
+                            setEditingProvince({
+                              ...editingProvince,
+                              heroImage: url,
+                            });
+                          });
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {editingProvince.heroImage && (
+                  <div className="mt-2 h-20 w-full rounded-lg overflow-hidden border border-slate-700 relative">
+                    <img
+                      src={editingProvince.heroImage}
+                      alt="Hero preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingProvince({
+                          ...editingProvince,
+                          heroImage: "",
+                        })
+                      }
+                      className="absolute top-1 right-1 p-1 bg-black/70 text-white rounded text-[10px]"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Ảnh Đại Diện Nhỏ (Thumbnail)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="URL ảnh hoặc tải file..."
+                    value={editingProvince.thumbImage || ""}
+                    onChange={(e) =>
+                      setEditingProvince({
+                        ...editingProvince,
+                        thumbImage: e.target.value,
+                      })
+                    }
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                  <label className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl cursor-pointer text-slate-200 font-semibold flex items-center gap-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Tải ảnh</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          handleUploadFile(file, (url) => {
+                            setEditingProvince({
+                              ...editingProvince,
+                              thumbImage: url,
+                            });
+                          });
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {editingProvince.thumbImage && (
+                  <div className="mt-2 h-20 w-32 rounded-lg overflow-hidden border border-slate-700 relative">
+                    <img
+                      src={editingProvince.thumbImage}
+                      alt="Thumb preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingProvince({
+                          ...editingProvince,
+                          thumbImage: "",
+                        })
+                      }
+                      className="absolute top-1 right-1 p-1 bg-black/70 text-white rounded text-[10px]"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                id="isPilotCheck"
+                checked={Boolean(editingProvince.isPilot)}
+                onChange={(e) =>
+                  setEditingProvince({
+                    ...editingProvince,
+                    isPilot: e.target.checked,
+                  })
+                }
+              />
+              <label htmlFor="isPilotCheck" className="text-slate-300">
+                Đánh dấu là Không gian Mẫu KHKT (Pilot Space)
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingProvince(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5"
+              >
+                <Save className="w-3.5 h-3.5" /> Lưu Vào MongoDB
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ====================================================================
+          MODAL 2: EDIT / CREATE ARTIFACT
+          ==================================================================== */}
+      {editingArtifact && (
+        <div
+          onClick={() => setEditingArtifact(null)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveArtifact}
+            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-display text-xl font-bold text-white">
+                {editingArtifact.isNew
+                  ? "Thêm Hiện Vật Mới Vào MongoDB"
+                  : `Chỉnh Sửa Hiện Vật: ${editingArtifact.artifact.name}`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingArtifact(null)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Thuộc Địa phương
+                </label>
+                <select
+                  disabled={!editingArtifact.isNew}
+                  value={editingArtifact.provinceId}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      provinceId: e.target.value,
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white disabled:opacity-60"
+                >
+                  {provinces.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.order}. {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Tên Hiện vật / Điểm tương tác
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingArtifact.artifact.name}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        name: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Nhóm Giá trị Số hóa (Mục VI)
+                </label>
+                <select
+                  value={editingArtifact.artifact.category}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        category: e.target.value as HeritageCategoryId,
+                      },
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                >
+                  {(
+                    Object.keys(CATEGORY_LABELS) as HeritageCategoryId[]
+                  ).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {CATEGORY_LABELS[cat]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Loại Hình ảnh / Mô hình
+                </label>
+                <select
+                  value={editingArtifact.artifact.visualType}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        visualType: e.target.value as VisualType,
+                      },
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                >
+                  {VISUAL_TYPE_OPTIONS.map((v) => (
+                    <option key={v.value} value={v.value}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Âm thanh Tư liệu
+                </label>
+                <select
+                  value={editingArtifact.artifact.soundPreset}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        soundPreset: e.target.value as SoundPreset,
+                      },
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                >
+                  {SOUND_PRESET_OPTIONS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Nguồn gốc, Cộng đồng sử dụng & Địa điểm
+              </label>
+              <input
+                type="text"
+                required
+                value={editingArtifact.artifact.origin}
+                onChange={(e) =>
+                  setEditingArtifact({
+                    ...editingArtifact,
+                    artifact: {
+                      ...editingArtifact.artifact,
+                      origin: e.target.value,
+                    },
+                  })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Lịch sử, Cấu tạo & Công dụng
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={editingArtifact.artifact.historyAndUse}
+                onChange={(e) =>
+                  setEditingArtifact({
+                    ...editingArtifact,
+                    artifact: {
+                      ...editingArtifact.artifact,
+                      historyAndUse: e.target.value,
+                    },
+                  })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Ý nghĩa Văn hóa & Tinh thần
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={editingArtifact.artifact.culturalMeaning}
+                onChange={(e) =>
+                  setEditingArtifact({
+                    ...editingArtifact,
+                    artifact: {
+                      ...editingArtifact.artifact,
+                      culturalMeaning: e.target.value,
+                    },
+                  })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Vai trò trong Lễ hội & Đời sống
+                </label>
+                <textarea
+                  rows={2}
+                  value={editingArtifact.artifact.festivalRole}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        festivalRole: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Phụ đề Âm thanh Thuyết minh
+                </label>
+                <textarea
+                  rows={2}
+                  value={editingArtifact.artifact.soundSubtitle}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        soundSubtitle: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            {/* KHU VỰC ẢNH TƯ LIỆU THỰC TẾ CỦA HIỆN VẬT */}
+            <div className="text-xs bg-slate-900/80 p-3 rounded-xl border border-slate-700/80 space-y-2">
+              <label className="font-bold text-amber-300 flex items-center justify-between">
+                <span>Ảnh Tư Liệu Chân Thực Của Hiện Vật (Ảnh bảo tàng / di tích)</span>
+                {editingArtifact.artifact.imageUrl && (
+                  <span className="text-[10px] text-emerald-400 font-normal">✓ Đang dùng ảnh thực tế</span>
+                )}
+              </label>
+              
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Dán link ảnh trực tuyến hoặc bấm Tải ảnh từ máy tính..."
+                  value={editingArtifact.artifact.imageUrl || ""}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        imageUrl: e.target.value,
+                      },
+                    })
+                  }
+                  className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+                
+                <label className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1.5 shrink-0 transition">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingImage ? "Đang tải..." : "Tải ảnh từ máy"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploadingImage}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        handleUploadFile(file, (url) => {
+                          setEditingArtifact({
+                            ...editingArtifact,
+                            artifact: {
+                              ...editingArtifact.artifact,
+                              imageUrl: url,
+                            },
+                          });
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+
+              {editingArtifact.artifact.imageUrl && (
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="h-20 w-28 rounded-lg overflow-hidden border border-slate-600 bg-black shrink-0 relative group">
+                    <img
+                      src={editingArtifact.artifact.imageUrl}
+                      alt="Artifact preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-slate-300 line-clamp-1">
+                      {editingArtifact.artifact.imageUrl}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingArtifact({
+                          ...editingArtifact,
+                          artifact: {
+                            ...editingArtifact.artifact,
+                            imageUrl: "",
+                          },
+                        })
+                      }
+                      className="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-semibold transition"
+                    >
+                      Xóa ảnh này (Trở về ảnh mặc định)
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">Video YouTube hoặc file MP4</label>
+                <input
+                  type="text"
+                  placeholder="https://youtu.be/... hoặc /videos/gia-lai.mp4"
+                  value={editingArtifact.artifact.videoUrl || ""}
+                  onChange={(e) => setEditingArtifact({
+                    ...editingArtifact,
+                    artifact: { ...editingArtifact.artifact, videoUrl: e.target.value },
+                  })}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">Tiêu đề video</label>
+                <input
+                  type="text"
+                  placeholder={`Video về ${editingArtifact.artifact.name || "di sản"}`}
+                  value={editingArtifact.artifact.videoTitle || ""}
+                  onChange={(e) => setEditingArtifact({
+                    ...editingArtifact,
+                    artifact: { ...editingArtifact.artifact, videoTitle: e.target.value },
+                  })}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="font-bold text-slate-300 block mb-1">
+                Nguồn tư liệu & Ghi chú Đạo đức văn hóa (Mục X)
+              </label>
+              <input
+                type="text"
+                value={editingArtifact.artifact.sourceNote}
+                onChange={(e) => setEditingArtifact({
+                  ...editingArtifact,
+                  artifact: { ...editingArtifact.artifact, sourceNote: e.target.value },
+                })}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingArtifact(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5"
+              >
+                <Save className="w-3.5 h-3.5" /> Lưu Hiện Vật Vào MongoDB
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+
+      {/* ====================================================================
+          MODAL 4: EDIT / CREATE QUIZ QUESTION
+          ==================================================================== */}
+      {editingQuiz && (
+        <div
+          onClick={() => setEditingQuiz(null)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveQuiz}
+            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-display text-xl font-bold text-white">
+                Chỉnh Sửa Câu Hỏi Trắc Nghiệm
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingQuiz(null)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-300 block mb-1">
+                Địa phương / Chủ đề
+              </label>
+              <input
+                type="text"
+                required
+                value={editingQuiz.province}
+                onChange={(e) =>
+                  setEditingQuiz({ ...editingQuiz, province: e.target.value })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-300 block mb-1">
+                Nội dung câu hỏi
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={editingQuiz.question}
+                onChange={(e) =>
+                  setEditingQuiz({ ...editingQuiz, question: e.target.value })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="font-bold text-slate-300 block">
+                4 Phương án lựa chọn (Chọn nút tròn ở đáp án đúng)
+              </label>
+              {editingQuiz.options.map((opt, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="correctOpt"
+                    checked={editingQuiz.correctIndex === idx}
+                    onChange={() =>
+                      setEditingQuiz({ ...editingQuiz, correctIndex: idx })
+                    }
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={opt}
+                    onChange={(e) => {
+                      const nextOpts = [...editingQuiz.options];
+                      nextOpts[idx] = e.target.value;
+                      setEditingQuiz({ ...editingQuiz, options: nextOpts });
+                    }}
+                    placeholder={`Phương án ${String.fromCharCode(65 + idx)}`}
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-300 block mb-1">
+                Giải thích đáp án đúng
+              </label>
+              <textarea
+                rows={2}
+                value={editingQuiz.explanation}
+                onChange={(e) =>
+                  setEditingQuiz({
+                    ...editingQuiz,
+                    explanation: e.target.value,
+                  })
+                }
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingQuiz(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold"
+              >
+                Lưu Câu Hỏi
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ====================================================================
+          MODAL 5: CHANGE ADMIN PASSWORD
+          ==================================================================== */}
+      {showPwdModal && (
+        <div
+          onClick={() => setShowPwdModal(false)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleChangePassword}
+            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-display text-xl font-bold text-white">
+                Đổi Mật Khẩu Quản Trị Viên
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowPwdModal(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-300 block mb-1">
+                Mật khẩu hiện tại
+              </label>
+              <input
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-300 block mb-1">
+                Mật khẩu mới (ít nhất 6 ký tự)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowPwdModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold"
+              >
+                Cập Nhật Mật Khẩu
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,230 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Họa tiết thổ cẩm & trống đồng Đông Sơn trang trí */
+.heritage-brocade-strip {
+  background: repeating-linear-gradient(
+    90deg,
+    #c93b2b 0px,
+    #c93b2b 16px,
+    #e0b252 16px,
+    #e0b252 32px,
+    #2d8a74 32px,
+    #2d8a74 48px,
+    #14110f 48px,
+    #14110f 56px
+  );
+}
+
+/* Chế độ Sơn Mài Tối (Mặc định) */
+.theme-dark {
+  background-color: #0c0a09;
+  color: #fbf7f0;
+  background-image: 
+    radial-gradient(circle at 15% 15%, rgba(201, 59, 43, 0.07) 0%, transparent 40%),
+    radial-gradient(circle at 85% 25%, rgba(224, 178, 82, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(45, 138, 116, 0.06) 0%, transparent 45%);
+}
+
+/* Chế độ Giấy Dó Sáng */
+.theme-light {
+  background-color: #faf5ec;
+  color: #1f1915;
+}
+
+.theme-light .bg-lacquer-950,
+.theme-light .bg-lacquer-900 {
+  background-color: #f3e9d7 !important;
+  color: #1f1915 !important;
+}
+
+.theme-light .bg-lacquer-800 {
+  background-color: #e6dac3 !important;
+  color: #1f1915 !important;
+}
+
+.theme-light .text-stone-100,
+.theme-light .text-stone-200,
+.theme-light .text-white {
+  color: #1f1915 !important;
+}
+
+.theme-light .text-stone-300,
+.theme-light .text-stone-400 {
+  color: #54473c !important;
+}
+
+.theme-light .text-dongson-light {
+  color: #8c600c !important;
+}
+
+/* Chế độ Đồ họa tiết kiệm cho máy cấu hình thấp (Mục VII.1) */
+.low-spec-mode * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition-duration: 0.05s !important;
+  box-shadow: none !important;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+  background: #0c0a09;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: #0c0a09;
+  font-family: var(--font-be-vietnam), system-ui, sans-serif;
+}
+
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+a[href],
+[role="button"] {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #f6d586;
+  outline-offset: 3px;
+}
+
+::selection {
+  color: #0c0a09;
+  background: #e0b252;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #14110f;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid #14110f;
+  border-radius: 999px;
+  background: #514439;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a67821;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 640px) {
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+}
+
+
+/* Shared visual language for the public-facing heritage pages */
+.public-site {
+  position: relative;
+  isolation: isolate;
+  background-color: #0b1118;
+  background-image:
+    radial-gradient(ellipse at 8% 0%, rgba(45, 138, 116, 0.09), transparent 34rem),
+    radial-gradient(ellipse at 92% 2%, rgba(224, 178, 82, 0.08), transparent 32rem);
+}
+
+.public-site main {
+  position: relative;
+  z-index: 1;
+  padding-top: clamp(2rem, 5vw, 4rem);
+  padding-bottom: clamp(3rem, 7vw, 5.5rem);
+}
+
+.public-site main [class*="bg-lacquer-950"],
+.public-site main [class*="bg-lacquer-900"] {
+  background-color: rgba(17, 27, 36, 0.94) !important;
+  border-color: rgba(218, 195, 142, 0.16) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+}
+
+.public-site main [class*="rounded-3xl"],
+.public-site main [class*="rounded-2xl"] {
+  scroll-margin-top: 5.5rem;
+}
+
+.public-site main h2 {
+  text-wrap: balance;
+}
+
+.public-site footer {
+  position: relative;
+  z-index: 1;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+@media (max-width: 640px) {
+  .public-site main {
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+  }
+}
+
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-be-vietnam), Arial, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+}
+

@@ -1,0 +1,118 @@
+/**
+ * Kho hình ảnh địa danh & di sản văn hóa thực tế (Độ phân giải cao)
+ * Phục vụ giao diện Smart Tourism & Bảo tàng Số HỒN VIỆT 3D
+ */
+
+export const OVERVIEW_HERO_IMAGE = "/images/landmarks/overview.jpg";
+
+export const PROVINCE_LANDMARK_IMAGES: Record<
+  string,
+  {
+    hero: string;
+    thumb: string;
+    caption: string;
+  }
+> = {
+  "quang-ngai": {
+    hero: "/images/landmarks/quang-ngai.jpg",
+    thumb: "/images/landmarks/quang-ngai.jpg",
+    caption: "Không gian Nhà Rông & Lễ mừng lúa mới của người Xơ Đăng",
+  },
+  "gia-lai": {
+    hero: "/images/landmarks/gia-lai.jpg",
+    thumb: "/images/landmarks/gia-lai.jpg",
+    caption: "Không gian văn hóa Cồng chiêng & Múa xoang Tây Nguyên (Gia Lai)",
+  },
+  "dak-lak": {
+    hero: "/images/landmarks/dak-lak.jpg",
+    thumb: "/images/landmarks/dak-lak.jpg",
+    caption: "Không gian Nhà dài truyền thống & Bến nước buôn làng Ê Đê (Đắk Lắk)",
+  },
+  "lam-dong": {
+    hero: "/images/landmarks/lam-dong.jpg",
+    thumb: "/images/landmarks/lam-dong.jpg",
+    caption: "Không gian văn hóa K’Ho, Mạ, Churu trên cao nguyên Lâm Đồng",
+  },
+  "thanh-hoa": {
+    hero: "/images/landmarks/thanh-hoa.jpg",
+    thumb: "/images/landmarks/thanh-hoa.jpg",
+    caption: "Khu di tích Quốc gia Đặc biệt Lam Kinh & Khởi nghĩa Lam Sơn (Thanh Hóa)",
+  },
+  "nghe-an": {
+    hero: "/images/landmarks/nghe-an.jpg",
+    thumb: "/images/landmarks/nghe-an.jpg",
+    caption: "Không gian Làng Sen & Dân ca Ví, Giặm Nghệ Tĩnh (Nghệ An)",
+  },
+  "ha-tinh": {
+    hero: "/images/landmarks/ha-tinh.jpg",
+    thumb: "/images/landmarks/ha-tinh.jpg",
+    caption: "Không gian văn hóa Hồng La & Diễn xướng dân gian (Hà Tĩnh)",
+  },
+  "thanh-pho-hue": {
+    hero: "/images/landmarks/thanh-pho-hue.jpg",
+    thumb: "/images/landmarks/thanh-pho-hue.jpg",
+    caption: "Cổng Ngọ Môn – Đại Nội Huế & Không gian Nhã nhạc Cung đình",
+  },
+  "quang-tri": {
+    hero: "/images/landmarks/quang-tri.jpg",
+    thumb: "/images/landmarks/quang-tri.jpg",
+    caption: "Không gian Làng biển Cửa Tùng – Cửa Việt & Lễ hội Cầu ngư (Quảng Trị)",
+  },
+  "da-nang": {
+    hero: "/images/landmarks/da-nang.jpg",
+    thumb: "/images/landmarks/overview.jpg",
+    caption: "Không gian Hội Bài Chòi dân gian bên bờ sông Hàn (TP. Đà Nẵng)",
+  },
+  "khanh-hoa": {
+    hero: "/images/landmarks/khanh-hoa.jpg",
+    thumb: "/images/landmarks/khanh-hoa.jpg",
+    caption: "Quần thể Di tích Quốc gia Đặc biệt Tháp Bà Ponagar (Khánh Hòa)",
+  },
+};
+
+export function getProvinceImage(provinceId: string, customHeroImage?: string): string {
+  if (customHeroImage && customHeroImage.trim().length > 0) {
+    return customHeroImage;
+  }
+  return (
+    PROVINCE_LANDMARK_IMAGES[provinceId]?.hero ||
+    "/images/landmarks/overview.jpg"
+  );
+}
+
+export function getArtifactPhoto(
+  artifactId: string,
+  visualType: string,
+  provinceId: string,
+  customImageUrl?: string
+): string {
+  if (customImageUrl && customImageUrl.trim().length > 0) {
+    return customImageUrl;
+  }
+  if (
+    artifactId.includes("trang-phuc") &&
+    (provinceId === "quang-ngai" || provinceId === "gia-lai")
+  ) {
+    return "/images/landmarks/xodang-costume.jpg";
+  }
+  if (visualType === "nha-rong") return "/images/landmarks/quang-ngai.jpg";
+  if (visualType === "nha-dai" || visualType === "kpan-bench")
+    return "/images/landmarks/dak-lak.jpg";
+  if (visualType === "wine-jar") return "/images/landmarks/ruou-can.png";
+  if (visualType === "rice-sheaf") return "/images/landmarks/lua-chin.jpg";
+  if (visualType === "bamboo-basket" || visualType === "cay-neu")
+    return "/images/landmarks/tre-vietnam.jpg";
+  if (visualType === "zither-instrument")
+    return "/images/landmarks/dan-tranh.jpg";
+  if (visualType === "baichoi-cards") return "/images/landmarks/da-nang.jpg";
+  if (visualType === "cham-tower") return "/images/landmarks/khanh-hoa.jpg";
+  if (provinceId === "khanh-hoa" && visualType === "dance-circle")
+    return "/images/landmarks/cham-dance.jpg";
+  if (provinceId === "thanh-pho-hue") return "/images/landmarks/ngo-mon.jpg";
+  if (provinceId === "thanh-hoa" && visualType === "historical-relic")
+    return "/images/landmarks/lam-kinh-relic.jpg";
+  if (visualType === "dugout-canoe" && provinceId === "dak-lak")
+    return "/images/landmarks/lak-lake.jpg";
+
+  return getProvinceImage(provinceId);
+}

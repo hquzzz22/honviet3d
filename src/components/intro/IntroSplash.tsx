@@ -1,175 +1,403 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useHeritage } from "@/context/HeritageContext";
+import { soundSynth } from "@/lib/audio-engine";
 import { OVERVIEW_HERO_IMAGE } from "@/lib/landmark-images";
-import { ArrowRight, Music2, VolumeX } from "lucide-react";
+import { ArrowRight, Music2, SkipForward, VolumeX } from "lucide-react";
 
-/** Họa tiết mặt trống đồng Đông Sơn (SVG nhẹ, không cần tải ảnh). */
-function DongSonDrum({ className = "" }: { className?: string }) {
-  const rays = Array.from({ length: 14 }, (_, i) => (i * 360) / 14);
-  const birds = Array.from({ length: 10 }, (_, i) => (i * 360) / 10);
+/* ==========================================================================
+   MẶT TRỐNG ĐỒNG ĐÔNG SƠN – GHÉP TỪNG MẢNH
+   Mỗi vành trống được chia thành nhiều mảnh (hình quạt). Các mảnh bay từ xa
+   vào, xoay và khớp lại thành mặt trống hoàn chỉnh, sau đó trống bừng sáng.
+   ========================================================================== */
+
+const C = 200; // tâm trống trong viewBox 400x400
+
+function polar(r: number, deg: number) {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return { x: C + r * Math.cos(a), y: C + r * Math.sin(a) };
+}
+
+/** Đường viền một mảnh hình quạt giữa bán kính r1–r2, từ góc a0 đến a1 (độ). */
+function sectorPath(r1: number, r2: number, a0: number, a1: number) {
+  const large = a1 - a0 > 180 ? 1 : 0;
+  const o0 = polar(r2, a0);
+  const o1 = polar(r2, a1);
+  const i1 = polar(r1, a1);
+  const i0 = polar(r1, a0);
+  return `M${o0.x.toFixed(2)} ${o0.y.toFixed(2)} A${r2} ${r2} 0 ${large} 1 ${o1.x.toFixed(2)} ${o1.y.toFixed(2)} L${i1.x.toFixed(2)} ${i1.y.toFixed(2)} A${r1} ${r1} 0 ${large} 0 ${i0.x.toFixed(2)} ${i0.y.toFixed(2)} Z`;
+}
+
+interface PieceStyle extends React.CSSProperties {
+  "--tx": string;
+  "--ty": string;
+  "--rot": string;
+  "--s": string;
+}
+
+/** Vị trí xuất phát của mảnh: bay vào theo hướng tâm, kèm xoay. */
+function flyIn(midDeg: number, distance: number, rot: number, delay: number, scale = 1.25): PieceStyle {
+  const a = ((midDeg - 90) * Math.PI) / 180;
+  return {
+    "--tx": `${(Math.cos(a) * distance).toFixed(1)}px`,
+    "--ty": `${(Math.sin(a) * distance).toFixed(1)}px`,
+    "--rot": `${rot}deg`,
+    "--s": `${scale}`,
+    animationDelay: `${delay}s`,
+  };
+}
+
+interface Band {
+  key: string;
+  r1: number;
+  r2: number;
+  count: number;
+  startDelay: number;
+  step: number;
+  distance: number;
+  rotSign: 1 | -1;
+}
+
+const BANDS: Band[] = [
+  { key: "rim", r1: 172, r2: 197, count: 8, startDelay: 0.25, step: 0.08, distance: 420, rotSign: 1 },
+  { key: "birds", r1: 122, r2: 168, count: 10, startDelay: 0.95, step: 0.07, distance: 360, rotSign: -1 },
+  { key: "spiral", r1: 86, r2: 118, count: 6, startDelay: 1.65, step: 0.09, distance: 300, rotSign: 1 },
+  { key: "inner", r1: 62, r2: 82, count: 4, startDelay: 2.15, step: 0.1, distance: 240, rotSign: -1 },
+];
+
+/** Chim Lạc bay (hướng theo chiều kim đồng hồ), vẽ tại góc 0 rồi xoay vào vị trí. */
+function LacBird({ deg }: { deg: number }) {
   return (
-    <svg viewBox="0 0 400 400" className={className} fill="none" aria-hidden="true">
-      <circle cx="200" cy="200" r="196" stroke="#e0b252" strokeWidth="2" />
-      <circle cx="200" cy="200" r="184" stroke="#e0b252" strokeWidth="1" strokeDasharray="3 6" />
-      <circle cx="200" cy="200" r="160" stroke="#e0b252" strokeWidth="1.5" />
-      {/* Vành chim Lạc bay */}
-      {birds.map((deg) => (
-        <g key={deg} transform={`rotate(${deg} 200 200)`}>
+    <g transform={`rotate(${deg} ${C} ${C})`}>
+      <path
+        d="M186 52 q8 -9 22 -7 l14 -6 l-6 8 q10 1 16 7 q-12 -2 -20 2 l-10 12 l2 -10 q-10 0 -18 -6z"
+        fill="#fbe7b0"
+        fillOpacity="0.92"
+      />
+      <path d="M180 56 l10 -2" stroke="#fbe7b0" strokeWidth="1.6" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function DrumPieces({ animate }: { animate: boolean }) {
+  const pieces = useMemo(() => {
+    const list: React.ReactNode[] = [];
+    BANDS.forEach((band) => {
+      const span = 360 / band.count;
+      for (let i = 0; i < band.count; i++) {
+        const a0 = i * span + 0.8;
+        const a1 = (i + 1) * span - 0.8;
+        const mid = (a0 + a1) / 2;
+        const style = flyIn(
+          mid,
+          band.distance + (i % 2) * 60,
+          band.rotSign * (35 + (i % 3) * 20),
+          band.startDelay + i * band.step
+        );
+
+        list.push(
+          <g key={`${band.key}-${i}`} className={animate ? "drum-piece" : ""} style={animate ? style : undefined}>
+            <path d={sectorPath(band.r1, band.r2, a0, a1)} fill={`url(#bronze-${band.key})`} stroke="#3d2608" strokeWidth="1.2" />
+
+            {/* Hoa văn riêng trên từng mảnh */}
+            {band.key === "rim" &&
+              Array.from({ length: 7 }, (_, k) => {
+                const d = a0 + ((k + 0.5) * (a1 - a0)) / 7;
+                const p0 = polar(176, d);
+                const p1 = polar(193, d);
+                return <line key={k} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#f6d586" strokeWidth="1.4" opacity="0.75" />;
+              })}
+            {band.key === "birds" && <LacBird deg={mid - 3} />}
+            {band.key === "spiral" &&
+              Array.from({ length: 4 }, (_, k) => {
+                const d = a0 + ((k + 0.5) * (a1 - a0)) / 4;
+                const p = polar(102, d);
+                return (
+                  <g key={k} transform={`translate(${p.x} ${p.y}) rotate(${d})`}>
+                    <path d="M-7 3 c0 -6 7 -6 7 0 c0 6 7 6 7 0" stroke="#f6d586" strokeWidth="1.6" fill="none" />
+                    <circle cx="-7" cy="3" r="1.4" fill="#f6d586" />
+                    <circle cx="7" cy="0" r="1.4" fill="#f6d586" />
+                  </g>
+                );
+              })}
+            {band.key === "inner" &&
+              Array.from({ length: 9 }, (_, k) => {
+                const d = a0 + ((k + 0.5) * (a1 - a0)) / 9;
+                const p = polar(72, d);
+                return <circle key={k} cx={p.x} cy={p.y} r="2" fill="#f6d586" opacity="0.85" />;
+              })}
+          </g>
+        );
+      }
+    });
+    return list;
+  }, [animate]);
+
+  const rays = Array.from({ length: 14 }, (_, i) => (i * 360) / 14);
+
+  return (
+    <svg viewBox="0 0 400 400" className="h-full w-full overflow-visible" aria-hidden="true">
+      <defs>
+        {BANDS.map((b, idx) => (
+          <radialGradient key={b.key} id={`bronze-${b.key}`} cx={C} cy={C} r="200" gradientUnits="userSpaceOnUse" fx={C - 40} fy={C - 60}>
+            <stop offset="0%" stopColor={idx % 2 === 0 ? "#d9a441" : "#c28f35"} />
+            <stop offset="70%" stopColor={idx % 2 === 0 ? "#9a6a1f" : "#8a5c18"} />
+            <stop offset="100%" stopColor="#5c3a0e" />
+          </radialGradient>
+        ))}
+        <radialGradient id="drum-core" cx="45%" cy="40%">
+          <stop offset="0%" stopColor="#fff4cf" />
+          <stop offset="60%" stopColor="#e0b252" />
+          <stop offset="100%" stopColor="#8a5c18" />
+        </radialGradient>
+        <linearGradient id="drum-shine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+          <stop offset="50%" stopColor="#fff6d8" stopOpacity="0.75" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id="drum-clip">
+          <circle cx={C} cy={C} r="197" />
+        </clipPath>
+      </defs>
+
+      {/* Nền mặt trống (hiện mờ dần khi các mảnh khớp xong) */}
+      <circle cx={C} cy={C} r="197" fill="#2a1a07" className={animate ? "drum-base" : ""} />
+
+      {pieces}
+
+      {/* 14 cánh sao trung tâm mọc ra từ tâm */}
+      {rays.map((deg, i) => (
+        <g key={deg} transform={`rotate(${deg} ${C} ${C})`}>
           <path
-            d="M200 52 q10 -6 22 -2 q-8 2 -12 8 q10 0 18 6 q-14 -2 -22 2 q-4 -8 -6 -14z"
-            fill="#e0b252"
-            fillOpacity="0.55"
+            d={`M${C} ${C - 58} L${C + 7} ${C - 14} L${C - 7} ${C - 14} Z`}
+            fill="url(#drum-core)"
+            className={animate ? "drum-ray" : ""}
+            style={animate ? { animationDelay: `${2.45 + i * 0.04}s` } : undefined}
           />
         </g>
       ))}
-      <circle cx="200" cy="200" r="128" stroke="#e0b252" strokeWidth="1" strokeDasharray="2 4" />
-      <circle cx="200" cy="200" r="110" stroke="#e0b252" strokeWidth="1.5" />
-      {/* Vòng hoa văn chữ S */}
-      {Array.from({ length: 24 }, (_, i) => (
-        <g key={i} transform={`rotate(${i * 15} 200 200)`}>
-          <path d="M200 96 c4 -4 8 0 4 4 c-4 4 0 8 4 4" stroke="#e0b252" strokeWidth="1.2" />
+      <circle
+        cx={C}
+        cy={C}
+        r="15"
+        fill="url(#drum-core)"
+        stroke="#5c3a0e"
+        strokeWidth="1.5"
+        className={animate ? "drum-boss" : ""}
+      />
+
+      {/* Vệt sáng lướt qua mặt trống khi đã ghép xong */}
+      {animate && (
+        <g clipPath="url(#drum-clip)">
+          <rect x="-200" y="-40" width="140" height="480" fill="url(#drum-shine)" className="drum-shine" transform="rotate(20 200 200)" />
         </g>
-      ))}
-      <circle cx="200" cy="200" r="78" stroke="#e0b252" strokeWidth="1.2" />
-      {/* Ngôi sao trung tâm 14 cánh */}
-      {rays.map((deg) => (
-        <g key={deg} transform={`rotate(${deg} 200 200)`}>
-          <path d="M200 132 L208 188 L192 188 Z" fill="#e0b252" fillOpacity="0.7" />
-        </g>
-      ))}
-      <circle cx="200" cy="200" r="16" fill="#e0b252" fillOpacity="0.8" />
+      )}
     </svg>
   );
 }
 
-export function IntroSplash() {
-  const { introOpen, closeIntro, lowSpecMode } = useHeritage();
+/* ========================================================================== */
 
-  // Khóa cuộn trang nền khi đang mở màn giới thiệu
+type Phase = "assemble" | "reveal" | "exit";
+
+export function IntroSplash() {
+  const { introOpen, closeIntro, lowSpecMode, audioEnabled } = useHeritage();
+  const [phase, setPhase] = useState<Phase>("assemble");
+  const [visible, setVisible] = useState(false);
+  const [animateDrum, setAnimateDrum] = useState(true);
+
+  // Mỗi lần mở màn giới thiệu: chạy lại hoạt cảnh ghép trống
   useEffect(() => {
     if (!introOpen) return;
+    setVisible(true);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || lowSpecMode) {
+      setAnimateDrum(false);
+      setPhase("reveal");
+      return;
+    }
+    setAnimateDrum(true);
+    setPhase("assemble");
+    const t = setTimeout(() => setPhase("reveal"), 4100);
+    return () => clearTimeout(t);
+  }, [introOpen, lowSpecMode]);
+
+  // Khóa cuộn trang nền + phím Enter để vào nhanh
+  useEffect(() => {
+    if (!visible) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter") closeIntro(true);
-    };
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [introOpen, closeIntro]);
+  }, [visible]);
 
-  if (!introOpen) return null;
+  const enter = (withMusic: boolean) => {
+    if (phase === "exit") return;
+    if (withMusic && audioEnabled) {
+      soundSynth.play("drum-hit");
+      setTimeout(() => soundSynth.play("gong-strike"), 160);
+    }
+    // Gọi ngay trong cú bấm để trình duyệt cho phép phát nhạc
+    closeIntro(withMusic);
+    setPhase("exit");
+    setTimeout(() => setVisible(false), 1100);
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && phase === "reveal") enter(true);
+      if (e.key === "Escape" && phase === "assemble") setPhase("reveal");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, phase]);
+
+  if (!visible) return null;
+
+  const revealed = phase !== "assemble";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="intro-title"
-      className="intro-splash fixed inset-0 z-[80] overflow-y-auto bg-[#0c0a09] text-white"
+      className={`intro-splash fixed inset-0 z-[80] overflow-hidden bg-[#070504] text-white ${phase === "exit" ? "intro-exit" : ""}`}
     >
-      {/* Nền: ảnh toàn cảnh miền Trung – Tây Nguyên làm mờ */}
-      <div className="pointer-events-none fixed inset-0">
-        <img
-          src={OVERVIEW_HERO_IMAGE}
-          alt=""
-          className="h-full w-full scale-105 object-cover opacity-45 blur-[3px]"
-        />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(12,10,9,0.55)_0%,rgba(12,10,9,0.92)_70%)]" />
-        <div className="absolute inset-x-0 top-0 h-2 heritage-brocade-strip opacity-90" />
-        <div className="absolute inset-x-0 bottom-0 h-2 heritage-brocade-strip opacity-90" />
-        <DongSonDrum
-          className={`absolute left-1/2 top-1/2 h-[min(140vw,900px)] w-[min(140vw,900px)] -translate-x-1/2 -translate-y-1/2 opacity-[0.13] ${
-            lowSpecMode ? "" : "animate-spin-slow"
-          }`}
-        />
+      {/* Nền ảnh toàn cảnh – chỉ hiện khi trống đã ghép xong */}
+      <div className={`pointer-events-none absolute inset-0 transition-opacity duration-[1600ms] ${revealed ? "opacity-100" : "opacity-0"}`}>
+        <img src={OVERVIEW_HERO_IMAGE} alt="" className="h-full w-full scale-105 object-cover opacity-35 blur-[3px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(7,5,4,0.55)_0%,rgba(7,5,4,0.94)_72%)]" />
       </div>
 
-      {/* Nội dung */}
-      <div className="relative flex min-h-full items-center justify-center px-5 py-12 sm:px-8">
-        <div className="w-full max-w-3xl text-center">
-          <div className="intro-line mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-black/30 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-amber-200 sm:text-[11px]">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-            Dự án Khoa học Kỹ thuật
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-          </div>
+      {/* Bụi vàng lơ lửng */}
+      <div className="pointer-events-none absolute inset-0">
+        {Array.from({ length: 22 }, (_, i) => (
+          <span
+            key={i}
+            className="intro-mote absolute rounded-full bg-amber-200"
+            style={{
+              left: `${(i * 37) % 100}%`,
+              top: `${(i * 53) % 100}%`,
+              width: `${2 + (i % 3)}px`,
+              height: `${2 + (i % 3)}px`,
+              animationDelay: `${(i % 7) * 0.9}s`,
+              animationDuration: `${7 + (i % 5)}s`,
+            }}
+          />
+        ))}
+      </div>
 
-          <h1
-            id="intro-title"
-            className="intro-line font-display text-3xl font-extrabold uppercase leading-tight tracking-tight sm:text-5xl"
-            style={{ animationDelay: "0.15s" }}
-          >
-            <span className="bg-gradient-to-b from-[#fff3d1] via-[#f6d586] to-[#c8922f] bg-clip-text text-transparent drop-shadow-[0_2px_20px_rgba(224,178,82,0.35)]">
-              Hồn Việt
-            </span>
-            <span className="mt-2 block text-base font-bold tracking-[0.12em] text-amber-50/90 sm:text-2xl">
-              Hành trình khám phá Miền Trung và Tây Nguyên
-            </span>
-          </h1>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 heritage-brocade-strip opacity-90" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 heritage-brocade-strip opacity-90" />
 
-          <div
-            className="intro-line mx-auto my-6 flex items-center justify-center gap-3"
-            style={{ animationDelay: "0.35s" }}
-          >
-            <span className="h-px w-14 bg-gradient-to-r from-transparent to-amber-300/70 sm:w-24" />
-            <span className="h-2 w-2 rotate-45 border border-amber-300" />
-            <span className="h-px w-14 bg-gradient-to-l from-transparent to-amber-300/70 sm:w-24" />
-          </div>
-
-          <div
-            className="intro-line mx-auto max-w-2xl space-y-4 rounded-3xl border border-amber-200/15 bg-black/35 p-5 text-left text-sm leading-relaxed text-stone-200 shadow-[0_20px_70px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:p-7 sm:text-[15px] sm:leading-7"
-            style={{ animationDelay: "0.55s" }}
-          >
-            <p>
-              <strong className="text-amber-200">Hồn Việt 3D</strong> là nền tảng trải nghiệm và
-              tương tác số do <strong className="text-white">Huỳnh Ngọc Duy</strong> và{" "}
-              <strong className="text-white">Phạm Nguyễn Bảo Hân</strong>, học sinh{" "}
-              <strong className="text-amber-200">Trường THPT Kon Tum</strong>, xây dựng với mong
-              muốn đưa những giá trị văn hóa truyền thống đến gần hơn với thế hệ trẻ.
-            </p>
-            <p>
-              Thông qua công nghệ 3D và các hình thức khám phá trực quan, dự án mở ra hành trình tìm
-              hiểu những lễ hội, phong tục và nét đẹp văn hóa đặc sắc của miền Trung và Tây Nguyên.
-              Qua đó, góp phần lan tỏa tình yêu di sản, nâng cao ý thức bảo tồn và phát huy bản sắc
-              văn hóa dân tộc trong thời đại số.
-            </p>
-          </div>
-
-          <p
-            className="intro-line mt-6 font-display text-lg font-semibold italic text-amber-200 sm:text-2xl"
-            style={{ animationDelay: "0.8s" }}
-          >
-            “Hồn Việt 3D – Chạm vào di sản, kết nối những giá trị trường tồn!”
-          </p>
-
-          <div
-            className="intro-line mt-8 flex flex-col items-center gap-3"
-            style={{ animationDelay: "1s" }}
-          >
-            <button
-              type="button"
-              autoFocus
-              onClick={() => closeIntro(true)}
-              className="group inline-flex items-center gap-3 rounded-2xl border border-amber-100/50 bg-gradient-to-r from-[#f6d586] via-[#e0b252] to-[#c8922f] px-7 py-4 text-sm font-extrabold uppercase tracking-wider text-[#1a120a] shadow-[0_10px_40px_rgba(224,178,82,0.35)] transition hover:brightness-110 sm:text-base"
-            >
-              <Music2 className="h-5 w-5" />
-              Bước vào hành trình
-              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-            </button>
-            <button
-              type="button"
-              onClick={() => closeIntro(false)}
-              className="inline-flex items-center gap-1.5 text-xs text-stone-400 underline-offset-4 transition hover:text-amber-200 hover:underline"
-            >
-              <VolumeX className="h-3.5 w-3.5" /> Vào không có nhạc nền
-            </button>
+      {/* MẶT TRỐNG ĐỒNG */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className={`intro-drum-stage ${revealed ? "is-revealed" : ""}`}>
+          {/* Hào quang & sóng sáng khi ghép xong */}
+          {animateDrum && (
+            <>
+              <div className="drum-flash absolute inset-[-30%] rounded-full" />
+              <div className="drum-shock absolute inset-0 rounded-full border-2 border-amber-200/70" />
+              <div className="drum-shock absolute inset-0 rounded-full border border-amber-200/50" style={{ animationDelay: "3.55s" }} />
+            </>
+          )}
+          <div className={`h-full w-full ${revealed && !lowSpecMode ? "animate-spin-slow" : ""}`}>
+            <DrumPieces animate={animateDrum} />
           </div>
         </div>
       </div>
+
+      {/* Chữ trong lúc ghép trống */}
+      {phase === "assemble" && (
+        <>
+          <p className="intro-assemble-caption pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-[11px] font-semibold uppercase tracking-[0.5em] text-amber-200/80 sm:text-xs">
+            Đánh thức hồn trống đồng
+          </p>
+          <button
+            type="button"
+            onClick={() => setPhase("reveal")}
+            className="absolute bottom-5 right-5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-stone-300 transition hover:border-amber-200/40 hover:text-amber-100"
+          >
+            <SkipForward className="h-3.5 w-3.5" /> Bỏ qua
+          </button>
+        </>
+      )}
+
+      {/* NỘI DUNG GIỚI THIỆU */}
+      {revealed && (
+        <div className="intro-content absolute inset-0 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center px-5 py-8 sm:px-8">
+          <div className="w-full max-w-3xl text-center">
+            <div className="intro-line mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-black/40 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-amber-200 sm:text-[11px]">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+              Dự án Khoa học Kỹ thuật
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+            </div>
+
+            <h1 id="intro-title" className="intro-line font-display uppercase" style={{ animationDelay: "0.12s" }}>
+              <span className="intro-title-gold block text-5xl font-extrabold leading-none tracking-tight sm:text-7xl">Hồn Việt</span>
+              <span className="mx-auto mt-3 block max-w-[22ch] text-balance text-sm font-bold leading-snug tracking-[0.14em] text-amber-50/90 sm:max-w-none sm:text-xl">
+                Hành trình khám phá Miền&nbsp;Trung và Tây&nbsp;Nguyên
+              </span>
+            </h1>
+
+            <div className="intro-line mx-auto my-5 flex items-center justify-center gap-3" style={{ animationDelay: "0.3s" }}>
+              <span className="h-px w-14 bg-gradient-to-r from-transparent to-amber-300/70 sm:w-24" />
+              <span className="h-2 w-2 rotate-45 border border-amber-300" />
+              <span className="h-px w-14 bg-gradient-to-l from-transparent to-amber-300/70 sm:w-24" />
+            </div>
+
+            <div
+              className="intro-line mx-auto max-w-2xl space-y-3 rounded-3xl border border-amber-200/15 bg-black/45 p-5 text-left text-[13px] leading-relaxed text-stone-200 shadow-[0_20px_70px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:p-6 sm:text-[15px] sm:leading-7"
+              style={{ animationDelay: "0.48s" }}
+            >
+              <p>
+                <strong className="text-amber-200">Hồn Việt 3D</strong> là nền tảng trải nghiệm và tương tác số do{" "}
+                <strong className="text-white">Huỳnh Ngọc Duy</strong> và <strong className="text-white">Phạm Nguyễn Bảo Hân</strong>, học sinh{" "}
+                <strong className="text-amber-200">Trường THPT Kon Tum</strong>, xây dựng với mong muốn đưa những giá trị văn hóa truyền thống
+                đến gần hơn với thế hệ trẻ.
+              </p>
+              <p>
+                Thông qua công nghệ 3D và các hình thức khám phá trực quan, dự án mở ra hành trình tìm hiểu những lễ hội, phong tục và nét đẹp
+                văn hóa đặc sắc của miền Trung và Tây Nguyên. Qua đó, góp phần lan tỏa tình yêu di sản, nâng cao ý thức bảo tồn và phát huy bản
+                sắc văn hóa dân tộc trong thời đại số.
+              </p>
+            </div>
+
+            <p
+              className="intro-line mx-auto mt-5 max-w-[30ch] text-balance font-display text-lg font-semibold italic leading-snug text-amber-200 sm:max-w-none sm:text-2xl"
+              style={{ animationDelay: "0.68s" }}
+            >
+              “Hồn Việt 3D – Chạm vào di sản, kết nối những giá trị trường&nbsp;tồn!”
+            </p>
+
+            <div className="intro-line mt-6 flex flex-col items-center gap-2.5" style={{ animationDelay: "0.85s" }}>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => enter(true)}
+                className="intro-cta group inline-flex items-center gap-3 rounded-2xl border border-amber-100/50 bg-gradient-to-r from-[#f6d586] via-[#e0b252] to-[#c8922f] px-7 py-3.5 text-sm font-extrabold uppercase tracking-wider text-[#1a120a] shadow-[0_10px_40px_rgba(224,178,82,0.35)] transition hover:brightness-110 sm:text-base"
+              >
+                <Music2 className="h-5 w-5" />
+                Bước vào hành trình
+                <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+              </button>
+              <button
+                type="button"
+                onClick={() => enter(false)}
+                className="inline-flex items-center gap-1.5 text-xs text-stone-400 underline-offset-4 transition hover:text-amber-200 hover:underline"
+              >
+                <VolumeX className="h-3.5 w-3.5" /> Vào không có nhạc nền
+              </button>
+            </div>
+          </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

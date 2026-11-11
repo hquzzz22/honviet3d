@@ -7,8 +7,9 @@ import { RegionFilterId } from "@/types/heritage";
 import { getProvinceImage } from "@/lib/landmark-images";
 import {
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
   Compass,
-  Gamepad2,
   Landmark,
   Layers,
   MapPin,
@@ -27,6 +28,7 @@ export function InteractiveMapSection() {
   } = useHeritage();
 
   const [regionFilter, setRegionFilter] = useState<RegionFilterId>("all");
+  const [showMobileMap, setShowMobileMap] = useState<boolean>(false);
 
   const filteredProvinces = provinces.filter((p) =>
     regionFilter === "all" ? true : p.filterGroup === regionFilter
@@ -39,14 +41,14 @@ export function InteractiveMapSection() {
   };
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="space-y-5 sm:space-y-8 select-none">
       {/* 1. Header Section */}
-      <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider shadow-sm">
-          <Compass className="w-4 h-4 text-amber-400" />
-          <span>Hành Trình Di Sản Số • 11 Địa Phương Trọng Tâm</span>
+      <div className="text-center max-w-3xl mx-auto space-y-2 sm:space-y-3">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider shadow-sm">
+          <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+          <span>Hành Trình Di Sản • 11 Địa Phương</span>
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
+        <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
           Khám Phá 11 Vùng Đất Di Sản
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-2xl mx-auto">
@@ -54,22 +56,47 @@ export function InteractiveMapSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* ====================================================================
-            2. CỘT TRÁI: BẢN ĐỒ VIỆT NAM TƯƠNG TÁC HIỆN ĐẠI (STICKY MAP)
+            2. CỘT TRÁI: BẢN ĐỒ VIỆT NAM TƯƠNG TÁC (MẶC ĐỊNH THU GỌN TRÊN DI ĐỘNG)
             ==================================================================== */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-24 bg-slate-900/90 border border-white/10 rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-xl">
-          <div className="flex items-center justify-between mb-3.5 pb-3 border-b border-white/10">
-            <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-amber-400" />
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 bg-slate-900/90 border border-white/10 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-2xl backdrop-blur-xl">
+          <button
+            type="button"
+            onClick={() => setShowMobileMap((prev) => !prev)}
+            aria-expanded={showMobileMap}
+            className="flex w-full items-center justify-between lg:pointer-events-none"
+          >
+            <h2 className="font-display text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
               <span>Bản Đồ Tương Tác</span>
             </h2>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
-              11 Điểm Cầu
-            </span>
-          </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                11 Điểm Cầu
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 lg:hidden">
+                {showMobileMap ? (
+                  <>
+                    <span>Ẩn</span>
+                    <ChevronUp className="w-4 h-4" />
+                  </>
+                ) : (
+                  <>
+                    <span>Xem</span>
+                    <ChevronDown className="w-4 h-4" />
+                  </>
+                )}
+              </span>
+            </div>
+          </button>
 
-          <div className="relative w-full h-[520px] rounded-2xl bg-gradient-to-b from-[#090d13] via-[#0d141f] to-[#090d13] border border-white/10 flex items-center justify-center overflow-hidden shadow-inner">
+          <div
+            className={`${
+              showMobileMap ? "mt-3.5 block border-t border-white/10 pt-3.5" : "hidden"
+            } lg:mt-3.5 lg:block lg:border-t lg:border-white/10 lg:pt-3.5`}
+          >
+            <div className="relative w-full h-[420px] sm:h-[520px] rounded-2xl bg-gradient-to-b from-[#090d13] via-[#0d141f] to-[#090d13] border border-white/10 flex items-center justify-center overflow-hidden shadow-inner">
             {/* Background Grid Coordinates */}
             <div
               className="absolute inset-0 opacity-[0.04] pointer-events-none"
@@ -232,8 +259,9 @@ export function InteractiveMapSection() {
             {/* Hint ở chân bản đồ */}
             <div className="absolute bottom-2.5 inset-x-3 text-center pointer-events-none">
               <span className="text-[10px] text-slate-400 bg-slate-950/80 px-2.5 py-1 rounded-full border border-white/10 backdrop-blur">
-                💡 Nhấn vào điểm ghim để cuộn đến địa phương
+                💡 Nhấn vào điểm ghim để mở không gian địa phương
               </span>
+            </div>
             </div>
           </div>
         </aside>
@@ -241,28 +269,32 @@ export function InteractiveMapSection() {
         {/* ====================================================================
             3. CỘT PHẢI: BỘ LỌC HIỆN ĐẠI & DANH SÁCH THẺ TỈNH BẰNG ẢNH THỰC TẾ
             ==================================================================== */}
-        <div className="lg:col-span-8 space-y-5">
-          {/* Modern Filter Pills */}
-          <div className="flex flex-wrap gap-2">
+        <div className="lg:col-span-8 space-y-4 sm:space-y-5 min-w-0">
+          {/* Modern Filter Pills (1 hàng vuốt ngang gọn trên di động) */}
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {[
               {
                 id: "all",
-                label: `Tất cả 11 Địa phương`,
+                label: "Tất cả 11 Địa phương",
+                shortLabel: "Tất cả (11)",
                 icon: Layers,
               },
               {
                 id: "tay-nguyen",
-                label: `Tây Nguyên & Miền núi (4)`,
+                label: "Tây Nguyên & Miền núi (4)",
+                shortLabel: "Tây Nguyên (4)",
                 icon: Mountain,
               },
               {
                 id: "bac-trung-bo",
-                label: `Bắc Trung Bộ & Cố Đô (5)`,
+                label: "Bắc Trung Bộ & Cố Đô (5)",
+                shortLabel: "Bắc Trung Bộ (5)",
                 icon: Landmark,
               },
               {
                 id: "nam-trung-bo",
-                label: `Duyên hải Nam Trung Bộ (2)`,
+                label: "Duyên hải Nam Trung Bộ (2)",
+                shortLabel: "Nam Trung Bộ (2)",
                 icon: Waves,
               },
             ].map((tab) => {
@@ -272,14 +304,15 @@ export function InteractiveMapSection() {
                 <button
                   key={tab.id}
                   onClick={() => setRegionFilter(tab.id as RegionFilterId)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-4 rounded-xl text-xs font-semibold border transition-all ${
                     active
                       ? "bg-amber-400 text-slate-950 border-amber-300 shadow-md shadow-amber-500/10 font-bold"
                       : "bg-slate-900/80 border-white/10 text-slate-300 hover:border-amber-300/40 hover:bg-slate-800"
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${active ? "text-slate-950" : "text-amber-400"}`} />
-                  <span>{tab.label}</span>
+                  <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? "text-slate-950" : "text-amber-400"}`} />
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
                 </button>
               );
             })}
@@ -309,7 +342,7 @@ export function InteractiveMapSection() {
                   }`}
                 >
                   {/* REAL LANDMARK HERO PHOTO (Từng tỉnh có hình ảnh thực tế sắc nét) */}
-                  <div className="h-44 sm:h-48 relative overflow-hidden bg-slate-950">
+                  <div className="h-40 sm:h-48 relative overflow-hidden bg-slate-950">
                     <img
                       src={provinceImage}
                       alt={p.name}
@@ -352,17 +385,17 @@ export function InteractiveMapSection() {
                   </div>
 
                   {/* Card Content & Cultural Meaning */}
-                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-4">
-                    <div className="space-y-2">
+                  <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3 sm:space-y-4">
+                    <div className="space-y-1.5 sm:space-y-2">
                       <div className="text-xs font-semibold text-amber-200/90 line-clamp-1">
                         {p.spaceTitle}
                       </div>
-                      <p className="text-xs text-slate-300 line-relaxed line-clamp-3">
+                      <p className="text-xs text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-3">
                         {p.summary}
                       </p>
 
-                      {/* Mini Tags: Hiện vật tiêu biểu của tỉnh */}
-                      <div className="flex flex-wrap gap-1.5 pt-2">
+                      {/* Mini Tags: Hiện vật tiêu biểu của tỉnh (ẩn trên màn hình nhỏ cho gọn) */}
+                      <div className="hidden sm:flex flex-wrap gap-1.5 pt-2">
                         {p.objects.slice(0, 3).map((obj) => (
                           <span
                             key={obj.id}

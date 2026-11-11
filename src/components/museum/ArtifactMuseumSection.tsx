@@ -43,14 +43,14 @@ export function ArtifactMuseumSection() {
   });
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="space-y-5 sm:space-y-8 select-none">
       {/* 1. Header Section */}
-      <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider shadow-sm">
-          <Sparkles className="w-4 h-4 text-amber-400" />
-          <span>Kho Dữ Liệu Di Sản Số Hóa Chuẩn Hóa • 6 Nhóm Giá Trị</span>
+      <div className="text-center max-w-3xl mx-auto space-y-2 sm:space-y-3">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider shadow-sm">
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+          <span>Kho Di Sản Số Hóa • 6 Nhóm Giá Trị</span>
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
+        <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
           Bảo Tàng Hiện Vật Số
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-2xl mx-auto">
@@ -58,8 +58,45 @@ export function ArtifactMuseumSection() {
         </p>
       </div>
 
-      {/* 2. Six Value Groups Filter Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+      {/* 2A. Bộ lọc 6 nhóm giá trị dạng dải nút vuốt ngang 1 hàng trên di động (< 640px) */}
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter("all")}
+          className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+            categoryFilter === "all"
+              ? "border-amber-300 bg-amber-400 font-bold text-slate-950"
+              : "border-white/10 bg-slate-900/85 text-slate-300"
+          }`}
+        >
+          <Layers className="h-3.5 w-3.5 shrink-0" />
+          <span>Tất cả ({allArtifacts.length})</span>
+        </button>
+        {SIX_VALUE_GROUPS.map((group) => {
+          const active = categoryFilter === group.id;
+          const groupCount = allArtifacts.filter(({ obj }) => obj.category === group.id).length;
+          return (
+            <button
+              key={group.id}
+              type="button"
+              onClick={() => setCategoryFilter(group.id)}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                active
+                  ? "border-amber-300 bg-amber-400 font-bold text-slate-950"
+                  : "border-white/10 bg-slate-900/85 text-slate-300"
+              }`}
+            >
+              <ModernCategoryIcon category={group.id} className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {group.name} ({groupCount})
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 2B. Six Value Groups Filter Grid trên máy tính bảng & máy tính (>= 640px) */}
+      <div className="hidden sm:grid sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
         <button
           onClick={() => setCategoryFilter("all")}
           className={`p-3.5 rounded-2xl border text-left transition-all ${
@@ -138,14 +175,14 @@ export function ArtifactMuseumSection() {
       </div>
 
       {/* 3. Combined Search & Province Filter Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 max-w-4xl mx-auto items-center">
+      <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 max-w-4xl mx-auto items-center">
         {/* Lọc theo Tỉnh thành */}
         <div className="relative w-full sm:w-64">
           <MapPin className="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <select
             value={provinceFilter}
             onChange={(e) => setProvinceFilter(e.target.value)}
-            className="w-full bg-slate-900/90 border border-white/15 rounded-xl pl-10 pr-8 py-3 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 appearance-none shadow-sm cursor-pointer"
+            className="w-full bg-slate-900/90 border border-white/15 rounded-xl pl-10 pr-8 py-2.5 sm:py-3 text-base sm:text-xs font-semibold text-white focus:outline-none focus:border-amber-400 appearance-none shadow-sm cursor-pointer"
           >
             <option value="all">Tất cả 11 Địa phương</option>
             {provinces.map((p) => (
@@ -159,13 +196,13 @@ export function ArtifactMuseumSection() {
 
         {/* Ô tìm kiếm theo tên hoặc nội dung */}
         <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-amber-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-amber-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm kiếm hiện vật (VD: Cồng chiêng, Nhà rông, Ghế Kpan, Bia Vĩnh Lăng, Bài Chòi...)"
-            className="w-full bg-slate-900/90 border border-white/15 rounded-xl pl-11 pr-4 py-3 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400 shadow-sm"
+            placeholder="Tìm hiện vật (VD: Cồng chiêng, Nhà rông, Bài Chòi...)"
+            className="w-full bg-slate-900/90 border border-white/15 rounded-xl pl-10 sm:pl-11 pr-12 py-2.5 sm:py-3 text-base sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400 shadow-sm"
           />
           {searchQuery && (
             <button
@@ -219,7 +256,7 @@ export function ArtifactMuseumSection() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map(({ obj, prov }) => {
             const isUnlocked = discoveredArtifacts.includes(obj.id);
             const photoUrl = getArtifactPhoto(
@@ -233,10 +270,10 @@ export function ArtifactMuseumSection() {
               <div
                 key={obj.id}
                 onClick={() => openArtifactModal(obj, prov)}
-                className="group rounded-2xl bg-slate-900/90 border border-white/10 hover:border-amber-400/60 transition-all duration-300 cursor-pointer flex flex-col overflow-hidden shadow-xl hover:-translate-y-1"
+                className="group rounded-xl sm:rounded-2xl bg-slate-900/90 border border-white/10 hover:border-amber-400/60 transition-all duration-300 cursor-pointer flex flex-col overflow-hidden shadow-xl hover:-translate-y-1"
               >
                 {/* Image Banner */}
-                <div className="h-44 sm:h-48 bg-slate-950 flex items-center justify-center relative overflow-hidden">
+                <div className="h-28 sm:h-48 bg-slate-950 flex items-center justify-center relative overflow-hidden">
                   <img
                     src={photoUrl}
                     alt={obj.name}
@@ -246,56 +283,57 @@ export function ArtifactMuseumSection() {
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
 
                   {/* Top Badges */}
-                  <div className="absolute top-3 inset-x-3 flex items-center justify-between pointer-events-none">
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/60 text-amber-300 border border-white/15 backdrop-blur-md">
-                      {prov.name}
+                  <div className="absolute top-2 inset-x-2 sm:top-3 sm:inset-x-3 flex items-center justify-between gap-1 pointer-events-none">
+                    <span className="truncate text-[9px] sm:text-[10px] font-bold px-2 py-0.5 sm:px-2.5 rounded-full bg-black/65 text-amber-300 border border-white/15 backdrop-blur-md">
+                      {prov.id === "thanh-pho-hue" ? "TP. Huế" : prov.name}
                     </span>
 
                     {obj.imageUrl ? (
-                      <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/90 text-white shadow">
+                      <span className="hidden sm:inline-block text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/90 text-white shadow">
                         ✓ Ảnh thực tế
                       </span>
                     ) : (
                       <span
-                        className={`text-[9px] font-bold px-2 py-0.5 rounded-full backdrop-blur-md ${
+                        className={`text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full backdrop-blur-md ${
                           isUnlocked
                             ? "bg-emerald-500/80 text-white"
-                            : "bg-black/60 text-slate-300 border border-white/15"
+                            : "hidden sm:inline-block bg-black/60 text-slate-300 border border-white/15"
                         }`}
                       >
-                        {isUnlocked ? "✓ Đã mở" : "Xem chi tiết"}
+                        {isUnlocked ? "✓" : "Xem chi tiết"}
                       </span>
                     )}
                   </div>
 
                   {/* Icon Loại hình ở góc dưới ảnh */}
-                  <div className="absolute bottom-2.5 left-3 w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg z-10">
+                  <div className="absolute bottom-2 left-2 sm:bottom-2.5 sm:left-3 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg z-10">
                     <ModernCategoryIcon
                       visualType={obj.visualType}
                       category={obj.category}
-                      className="w-4 h-4 stroke-[2.2]"
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]"
                     />
                   </div>
                 </div>
 
                 {/* Content */}
-                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2 sm:space-y-3">
                   <div>
-                    <h3 className="font-display text-lg font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
+                    <h3 className="font-display text-xs sm:text-lg font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-2 sm:line-clamp-1 leading-snug">
                       {obj.name}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                    <p className="hidden sm:line-clamp-2 text-xs text-slate-400 mt-1 leading-relaxed">
                       {obj.culturalMeaning}
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-slate-400">
+                  <div className="pt-2 sm:pt-3 border-t border-white/10 flex items-center justify-between text-[11px] sm:text-xs">
+                    <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-400">
                       <Volume2 className="w-3.5 h-3.5 text-amber-400" />
                       <span>Có âm thanh</span>
                     </span>
+                    <Volume2 className="w-3.5 h-3.5 text-amber-400 sm:hidden" />
                     <span className="font-bold text-amber-300 group-hover:translate-x-1 transition-transform inline-flex items-center gap-0.5">
-                      Khám phá →
+                      Xem →
                     </span>
                   </div>
                 </div>

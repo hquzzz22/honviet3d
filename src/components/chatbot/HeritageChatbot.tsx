@@ -64,7 +64,7 @@ function GuideAvatar({ className = "" }: { className?: string }) {
 
 export function HeritageChatbot() {
   const pathname = usePathname();
-  const { activeProvince, isOverviewMode, introOpen } = useHeritage();
+  const { activeProvince, isOverviewMode, introOpen, modalArtifact } = useHeritage();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -87,7 +87,9 @@ export function HeritageChatbot() {
   }, [messages, loading, open]);
 
   useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 150);
+    if (open && typeof window !== "undefined" && window.innerWidth >= 640) {
+      setTimeout(() => inputRef.current?.focus(), 150);
+    }
   }, [open]);
 
   const stopSpeaking = () => {
@@ -169,21 +171,21 @@ export function HeritageChatbot() {
   };
 
   const launcherPos = isHome
-    ? "bottom-[112px] right-3 sm:bottom-[150px] sm:right-5 xl:bottom-5"
-    : "bottom-5 right-4 sm:right-6";
+    ? "bottom-[72px] right-3 sm:bottom-[146px] sm:right-5 xl:bottom-5"
+    : "bottom-4 right-3 sm:bottom-5 sm:right-6";
 
   return (
     <>
-      {!open && (
+      {!open && !modalArtifact && (
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Mở trò chuyện với Hướng dẫn viên Hồn Việt"
-          className={`group fixed z-40 flex items-center gap-2 rounded-full border border-amber-200/40 bg-slate-950/90 py-1.5 pl-1.5 pr-1.5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl transition hover:border-amber-200/70 sm:pr-4 ${launcherPos}`}
+          className={`group fixed z-40 flex items-center gap-2 rounded-full border border-amber-200/40 bg-slate-950/90 p-1 text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl transition hover:border-amber-200/70 sm:py-1.5 sm:pl-1.5 sm:pr-4 ${launcherPos}`}
         >
           <span className="relative">
-            <GuideAvatar className="h-11 w-11" />
-            <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-slate-950 bg-emerald-400" />
+            <GuideAvatar className="h-9 w-9 sm:h-11 sm:w-11" />
+            <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3 items-center justify-center rounded-full border-2 border-slate-950 bg-emerald-400 sm:h-3.5 sm:w-3.5" />
           </span>
           <span className="hidden text-left sm:block">
             <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200">Hỏi hướng dẫn viên</span>
@@ -193,11 +195,17 @@ export function HeritageChatbot() {
       )}
 
       {open && (
-        <div
-          role="dialog"
-          aria-label="Trò chuyện với Hướng dẫn viên Hồn Việt"
-          className="chat-pop fixed inset-x-2 bottom-2 top-[10vh] z-[60] flex flex-col overflow-hidden rounded-[24px] border border-amber-200/20 bg-[#0f171f]/97 text-white shadow-[0_24px_80px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:top-auto sm:h-[min(600px,calc(100vh-6rem))] sm:w-[390px]"
-        >
+        <>
+          <div
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+            className="fixed inset-0 z-[55] bg-black/45 sm:hidden"
+          />
+          <div
+            role="dialog"
+            aria-label="Trò chuyện với Hướng dẫn viên Hồn Việt"
+            className="chat-pop fixed inset-x-2.5 bottom-2.5 z-[60] flex h-[min(540px,80dvh)] flex-col overflow-hidden rounded-[22px] border border-amber-200/20 bg-[#0f171f]/97 text-white shadow-[0_24px_80px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(600px,calc(100vh-6rem))] sm:w-[390px] sm:rounded-[24px]"
+          >
           {/* Đầu khung chat */}
           <div className="flex items-center gap-3 border-b border-white/10 bg-gradient-to-r from-amber-300/10 to-transparent px-4 py-3">
             <GuideAvatar className="h-10 w-10 shrink-0" />
@@ -264,7 +272,7 @@ export function HeritageChatbot() {
           </div>
 
           {/* Gợi ý câu hỏi */}
-          <div className="flex gap-1.5 overflow-x-auto border-t border-white/[0.06] px-3 py-2">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-white/[0.06] px-3 py-2">
             {suggestions.map((s) => (
               <button
                 key={s}
@@ -284,7 +292,7 @@ export function HeritageChatbot() {
               e.preventDefault();
               send(input);
             }}
-            className="flex items-center gap-2 border-t border-white/10 p-3"
+            className="flex items-center gap-2 border-t border-white/10 p-2.5 sm:p-3"
           >
             <input
               ref={inputRef}
@@ -292,7 +300,7 @@ export function HeritageChatbot() {
               onChange={(e) => setInput(e.target.value)}
               maxLength={500}
               placeholder="Hỏi về lễ hội, hiện vật, phong tục…"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-[13px] text-white placeholder:text-slate-500 focus:border-amber-300/60 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-base text-white placeholder:text-slate-500 focus:border-amber-300/60 focus:outline-none sm:py-2.5 sm:text-[13px]"
             />
             <button
               type="submit"
@@ -303,7 +311,8 @@ export function HeritageChatbot() {
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>
           </form>
-        </div>
+          </div>
+        </>
       )}
     </>
   );

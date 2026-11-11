@@ -187,18 +187,37 @@ function ClapperArt({ hitKey }: { hitKey: number }) {
   );
 }
 
+interface RitualCornerProps {
+  open?: boolean;
+  onOpenChange?: (value: boolean) => void;
+  hideMobileTrigger?: boolean;
+}
+
 /* ------------------------------------------------------------------------- */
-export function RitualCorner() {
+export function RitualCorner({
+  open: controlledOpen,
+  onOpenChange,
+  hideMobileTrigger = false,
+}: RitualCornerProps = {}) {
   const { activeProvince, playSoundWithSubtitle, lowSpecMode } = useHeritage();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [hits, setHits] = useState<Record<RitualKind, number>>({ gong: 0, drum: 0, incense: 0, clapper: 0 });
   const [incenseLit, setIncenseLit] = useState(false);
   const incenseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Mặc định mở sẵn trên màn hình lớn, thu gọn trên điện thoại
+  const isControlled = typeof controlledOpen === "boolean";
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (val: boolean) => {
+    if (!isControlled) setInternalOpen(val);
+    onOpenChange?.(val);
+  };
+
+  // Mặc định mở sẵn trên màn hình lớn, thu gọn trên điện thoại (khi không dùng controlled state)
   useEffect(() => {
-    setOpen(window.innerWidth >= 1280);
-  }, []);
+    if (!isControlled) {
+      setInternalOpen(window.innerWidth >= 1280);
+    }
+  }, [isControlled]);
 
   // Đổi tỉnh thì tắt nhang và reset hoạt ảnh
   useEffect(() => {
@@ -243,65 +262,83 @@ export function RitualCorner() {
   if (items.length === 0) return null;
 
   return (
-    <div className="fixed bottom-[112px] left-3 z-30 sm:bottom-[150px] sm:left-5 xl:bottom-5">
-      {open ? (
-        <div className="chat-pop w-[min(300px,calc(100vw-1.5rem))] rounded-[22px] border border-amber-200/20 bg-[#101923]/92 p-3 text-white shadow-[0_18px_55px_rgba(0,0,0,0.4)] backdrop-blur-xl">
-          <div className="mb-2 flex items-center justify-between gap-2 px-1">
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200">
-                <Sparkles className="h-3 w-3" /> Góc trải nghiệm
-              </p>
-              <p className="truncate text-[11px] text-slate-400">Chạm vào hiện vật để nghe âm thanh</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Thu gọn góc trải nghiệm"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-slate-300 hover:text-amber-100"
-            >
-              <ChevronDown className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className={`grid gap-2 ${items.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-            {items.map((item) => {
-              const isIncense = item.kind === "incense";
-              const key = lowSpecMode ? 0 : hits[item.kind];
-              return (
-                <button
-                  key={item.kind}
-                  type="button"
-                  onClick={() => interact(item.kind)}
-                  disabled={isIncense && incenseLit}
-                  className="group flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.035] px-2 pb-2 pt-1.5 transition hover:border-amber-200/40 hover:bg-white/[0.07] disabled:cursor-default"
-                  aria-label={`${item.hint}: ${item.label}`}
-                >
-                  <div className={`${items.length > 1 ? "h-20 w-20" : "h-24 w-24"}`}>
-                    {item.kind === "gong" && <GongArt hitKey={key} />}
-                    {item.kind === "drum" && <DrumArt hitKey={key} />}
-                    {item.kind === "clapper" && <ClapperArt hitKey={key} />}
-                    {item.kind === "incense" && <IncenseArt lit={incenseLit} />}
-                  </div>
-                  <span className="text-xs font-semibold text-white">{item.label}</span>
-                  <span className="text-[10px] text-amber-200/80">
-                    {isIncense ? (incenseLit ? "Hương đang cháy…" : "Chạm để thắp nhang") : `Chạm để ${item.hint.toLowerCase()}`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl border border-amber-200/30 bg-slate-950/90 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:border-amber-200/60 hover:text-amber-100"
-        >
-          <Hand className="h-4 w-4 text-amber-300" />
-          Góc trải nghiệm
-        </button>
+    <>
+      {open && (
+        <div
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+          className="fixed inset-0 z-30 bg-black/50 sm:hidden"
+        />
       )}
-    </div>
+
+      <div
+        className={
+          open
+            ? "fixed inset-x-3 bottom-[118px] z-40 mx-auto max-w-[320px] sm:inset-x-auto sm:bottom-[146px] sm:left-5 sm:z-30 sm:mx-0 sm:max-w-none xl:bottom-5"
+            : `fixed bottom-[74px] left-3 z-30 sm:bottom-[146px] sm:left-5 xl:bottom-5 ${
+                hideMobileTrigger ? "hidden sm:block" : ""
+              }`
+        }
+      >
+        {open ? (
+          <div className="chat-pop w-full rounded-[22px] border border-amber-200/20 bg-[#101923]/95 p-3 text-white shadow-[0_18px_55px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:w-[300px]">
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200">
+                  <Sparkles className="h-3 w-3" /> Góc trải nghiệm
+                </p>
+                <p className="truncate text-[11px] text-slate-400">Chạm vào hiện vật để nghe âm thanh</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Thu gọn góc trải nghiệm"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-slate-300 hover:text-amber-100"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className={`grid gap-2 ${items.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+              {items.map((item) => {
+                const isIncense = item.kind === "incense";
+                const key = lowSpecMode ? 0 : hits[item.kind];
+                return (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    onClick={() => interact(item.kind)}
+                    disabled={isIncense && incenseLit}
+                    className="group flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.035] px-2 pb-2 pt-1.5 transition hover:border-amber-200/40 hover:bg-white/[0.07] disabled:cursor-default"
+                    aria-label={`${item.hint}: ${item.label}`}
+                  >
+                    <div className={`${items.length > 1 ? "h-20 w-20" : "h-24 w-24"}`}>
+                      {item.kind === "gong" && <GongArt hitKey={key} />}
+                      {item.kind === "drum" && <DrumArt hitKey={key} />}
+                      {item.kind === "clapper" && <ClapperArt hitKey={key} />}
+                      {item.kind === "incense" && <IncenseArt lit={incenseLit} />}
+                    </div>
+                    <span className="text-xs font-semibold text-white">{item.label}</span>
+                    <span className="text-[10px] text-amber-200/80">
+                      {isIncense ? (incenseLit ? "Hương đang cháy…" : "Chạm để thắp nhang") : `Chạm để ${item.hint.toLowerCase()}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-200/30 bg-slate-950/90 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:border-amber-200/60 hover:text-amber-100"
+          >
+            <Hand className="h-4 w-4 text-amber-300" />
+            Góc trải nghiệm
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 

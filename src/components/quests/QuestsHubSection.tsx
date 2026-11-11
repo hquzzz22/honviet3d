@@ -82,53 +82,78 @@ export function QuestsHubSection() {
   const currentSoundSample =
     soundSamples[soundGuessIdx % soundSamples.length];
 
+  const questTabs = [
+    {
+      id: "quiz",
+      shortTitle: "1. Trắc nghiệm",
+      title: "1. Trắc nghiệm Nhận diện Di sản",
+      desc: "Câu hỏi kiến thức về hiện vật, kiến trúc & đạo đức văn hóa 11 địa phương.",
+    },
+    {
+      id: "baichoi",
+      shortTitle: "2. Bài Chòi",
+      title: "2. Hội Bài Chòi Đà Nẵng",
+      desc: "Nghe Anh Hiệu hô câu thai và chọn đúng thẻ bài tre tương ứng.",
+    },
+    {
+      id: "vigiam",
+      shortTitle: "3. Ví, Giặm",
+      title: "3. Đối đáp Dân ca Ví, Giặm",
+      desc: "Chọn câu hát đối đáp đúng vần lưng và hoàn cảnh diễn xướng xứ Nghệ.",
+    },
+    {
+      id: "sequence",
+      shortTitle: "4. Quy trình",
+      title: "4. Sắp xếp Quy trình & Lịch sử",
+      desc: "Lễ mừng lúa mới Xơ Đăng, Khởi nghĩa Lam Sơn & Dệt thổ cẩm.",
+    },
+    {
+      id: "soundguess",
+      shortTitle: "5. Đoán âm",
+      title: "5. Nghe & Đoán Thanh Âm",
+      desc: "Lắng nghe âm sắc nhạc cụ và đoán đúng loại hình di sản âm nhạc.",
+    },
+  ] as const;
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-6 sm:space-y-10">
       <div className="text-center max-w-3xl mx-auto space-y-2">
-        <span className="inline-block text-xs font-bold uppercase tracking-widest text-dongson bg-dongson/10 border border-dongson/30 px-3.5 py-1 rounded-full">
-          🏅 Học tập chủ động qua trải nghiệm (Mục V.4)
+        <span className="inline-block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-dongson bg-dongson/10 border border-dongson/30 px-3 sm:px-3.5 py-1 rounded-full">
+          🏅 Học tập chủ động qua trải nghiệm
         </span>
-        <h2 className="font-display text-3xl md:text-4xl font-bold text-stone-100">
+        <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-stone-100">
           Thử Thách Người Giữ Hồn Di Sản
         </h2>
-        <p className="text-sm text-stone-400">
+        <p className="text-xs sm:text-sm text-stone-400">
           Tham gia 5 hình thức nhiệm vụ tương tác để kiểm tra mức độ hiểu biết, khả năng ghi nhớ và mở khóa bộ Huy hiệu học tập di sản.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Sidebar Menu */}
-        <aside className="lg:col-span-4 bg-lacquer-900 border border-dongson/35 rounded-2xl p-3.5 space-y-2">
-          {[
-            {
-              id: "quiz",
-              title: "1. Trắc nghiệm Nhận diện Di sản",
-              desc: "Câu hỏi kiến thức về hiện vật, kiến trúc & đạo đức văn hóa 11 địa phương.",
-            },
-            {
-              id: "baichoi",
-              title: "2. Hội Bài Chòi Đà Nẵng",
-              desc: "Nghe Anh Hiệu hô câu thai và chọn đúng thẻ bài tre tương ứng.",
-            },
-            {
-              id: "vigiam",
-              title: "3. Đối đáp Dân ca Ví, Giặm",
-              desc: "Chọn câu hát đối đáp đúng vần lưng và hoàn cảnh diễn xướng xứ Nghệ.",
-            },
-            {
-              id: "sequence",
-              title: "4. Sắp xếp Quy trình & Lịch sử",
-              desc: "Lễ mừng lúa mới Xơ Đăng, Khởi nghĩa Lam Sơn & Dệt thổ cẩm.",
-            },
-            {
-              id: "soundguess",
-              title: "5. Nghe & Đoán Thanh Âm",
-              desc: "Lắng nghe âm sắc nhạc cụ và đoán đúng loại hình di sản âm nhạc.",
-            },
-          ].map((item) => (
+      {/* Thanh chọn nhanh chế độ chơi 1 hàng ngang trên di động & máy tính bảng (< lg) */}
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:hidden">
+        {questTabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setMode(item.id)}
+            className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+              mode === item.id
+                ? "border-amber-300 bg-amber-400 text-slate-950 shadow-md"
+                : "border-white/10 bg-lacquer-900 text-stone-200"
+            }`}
+          >
+            {item.shortTitle}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        {/* Sidebar Menu trên màn hình lớn */}
+        <aside className="hidden lg:block lg:col-span-4 bg-lacquer-900 border border-dongson/35 rounded-2xl p-3.5 space-y-2">
+          {questTabs.map((item) => (
             <button
               key={item.id}
-              onClick={() => setMode(item.id as QuestMode)}
+              onClick={() => setMode(item.id)}
               className={`w-full p-3.5 rounded-xl border text-left transition ${
                 mode === item.id
                   ? "bg-dongson/20 border-dongson shadow-md"
@@ -144,21 +169,21 @@ export function QuestsHubSection() {
         </aside>
 
         {/* Main Interactive Stage */}
-        <div className="lg:col-span-8 bg-lacquer-900 border border-dongson/35 rounded-2xl p-6 min-h-[460px] flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-lacquer-900 border border-dongson/35 rounded-2xl p-4 sm:p-6 min-h-0 lg:min-h-[460px] flex flex-col justify-between">
           {/* MODE 1: QUIZ */}
           {mode === "quiz" && (
-            <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
-                  Câu hỏi {quizIdx + 1}/{QUIZ_QUESTIONS.length} •{" "}
+            <div className="space-y-4 sm:space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-2.5 sm:px-3 py-1 rounded-full">
+                  Câu {quizIdx + 1}/{QUIZ_QUESTIONS.length} •{" "}
                   {currentQuiz.province}
                 </span>
                 <span className="text-xs text-stone-400">
-                  Điểm tích lũy: <strong className="text-dongson-light">{score}</strong>
+                  Điểm: <strong className="text-dongson-light">{score}</strong>
                 </span>
               </div>
 
-              <h3 className="font-display text-2xl font-bold text-stone-100">
+              <h3 className="font-display text-lg sm:text-2xl font-bold text-stone-100 leading-snug">
                 {currentQuiz.question}
               </h3>
 
@@ -326,10 +351,10 @@ export function QuestsHubSection() {
 
           {/* MODE 3: ĐỐI ĐÁP VÍ GIẶM */}
           {mode === "vigiam" && (
-            <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
-                  🎶 Đối đáp Dân ca Ví, Giặm (Nghệ An – Hà Tĩnh)
+            <div className="space-y-4 sm:space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-2.5 sm:px-3 py-1 rounded-full">
+                  🎶 Đối đáp Ví, Giặm Nghệ Tĩnh
                 </span>
                 <button
                   onClick={() =>
@@ -347,7 +372,7 @@ export function QuestsHubSection() {
 
               <p className="text-xs text-stone-300">{currentViGiam.context}</p>
 
-              <div className="p-4 rounded-r-xl bg-dongson/10 border-l-4 border-dongson font-display text-xl text-dongson-light whitespace-pre-line">
+              <div className="p-3.5 sm:p-4 rounded-r-xl bg-dongson/10 border-l-4 border-dongson font-display text-base sm:text-xl text-dongson-light whitespace-pre-line">
                 {currentViGiam.artistCall}
               </div>
 
@@ -529,43 +554,43 @@ export function QuestsHubSection() {
       </div>
 
       {/* BADGES COLLECTION */}
-      <div className="space-y-4 pt-4">
+      <div className="space-y-3 sm:space-y-4 pt-2 sm:pt-4">
         <div>
-          <h3 className="font-display text-2xl md:text-3xl font-bold text-dongson-light">
+          <h3 className="font-display text-xl sm:text-2xl md:text-3xl font-bold text-dongson-light">
             Bộ Sưu Tập Huy Hiệu Học Tập
           </h3>
           <p className="text-xs text-stone-400">
-            Huy hiệu có chức năng ghi nhận quá trình học tập và tìm hiểu của người chơi trên hệ thống (không thay thế chứng nhận chính thức về kiến thức di sản).
+            Huy hiệu ghi nhận quá trình học tập và tìm hiểu của người chơi trên hệ thống.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
           {BADGES.map((b) => {
             const isUnlocked = unlockedBadges.includes(b.id);
             return (
               <div
                 key={b.id}
-                className={`p-4 rounded-2xl border text-center transition ${
+                className={`p-3 sm:p-4 rounded-2xl border text-center transition ${
                   isUnlocked
                     ? "bg-gradient-to-b from-dongson/20 to-lacquer-900 border-dongson shadow-lg"
                     : "bg-lacquer-900/50 border-stone-800 opacity-55 grayscale"
                 }`}
               >
-                <div className="w-14 h-14 rounded-full mx-auto mb-2.5 bg-gradient-to-br from-dongson-light to-dongson-dark border-2 border-white flex items-center justify-center text-2xl shadow-md">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full mx-auto mb-2 sm:mb-2.5 bg-gradient-to-br from-dongson-light to-dongson-dark border-2 border-white flex items-center justify-center text-xl sm:text-2xl shadow-md">
                   {b.icon}
                 </div>
-                <h4 className="font-display text-base font-bold text-dongson-light">
+                <h4 className="font-display text-xs sm:text-base font-bold text-dongson-light leading-snug">
                   {b.title}
                 </h4>
-                <p className="text-[11px] text-stone-400 mt-1 mb-2">{b.desc}</p>
+                <p className="hidden sm:block text-[11px] text-stone-400 mt-1 mb-2">{b.desc}</p>
                 <span
-                  className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                  className={`mt-1.5 sm:mt-0 inline-block text-[10px] font-bold px-2 sm:px-2.5 py-0.5 rounded-full ${
                     isUnlocked
                       ? "bg-jade/20 text-jade-light"
                       : "bg-stone-800 text-stone-400"
                   }`}
                 >
-                  {isUnlocked ? "✓ Đã nhận huy hiệu" : "🔒 Chưa mở khóa"}
+                  {isUnlocked ? "✓ Đã nhận" : "🔒 Chưa mở"}
                 </span>
               </div>
             );

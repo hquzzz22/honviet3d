@@ -353,13 +353,13 @@ export function IntroSplash() {
       {/* Chữ trong lúc ghép trống */}
       {phase === "assemble" && (
         <>
-          <p className="intro-assemble-caption pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-[11px] font-semibold uppercase tracking-[0.5em] text-amber-200/80 sm:text-xs">
+          <p className="intro-assemble-caption pointer-events-none absolute inset-x-4 bottom-[12%] text-center text-[10px] font-semibold uppercase text-amber-200/80 sm:inset-x-0 sm:text-xs">
             Đánh thức hồn trống đồng
           </p>
           <button
             type="button"
             onClick={() => setPhase("reveal")}
-            className="absolute bottom-5 right-5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-stone-300 transition hover:border-amber-200/40 hover:text-amber-100"
+            className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-xs text-stone-300 transition hover:border-amber-200/40 hover:text-amber-100 sm:bottom-5 sm:right-5 sm:px-3.5 sm:py-2"
           >
             <SkipForward className="h-3.5 w-3.5" /> Bỏ qua
           </button>
@@ -369,71 +369,71 @@ export function IntroSplash() {
       {/* NỘI DUNG GIỚI THIỆU */}
       {revealed && (
         <div className="intro-content absolute inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center px-5 py-8 sm:px-8">
-          <div className="w-full max-w-3xl text-center">
-            <div className="intro-line mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-black/40 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-amber-200 sm:text-[11px]">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-              Dự án Khoa học Kỹ thuật
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-            </div>
+          <div className="flex min-h-full items-center justify-center px-4 py-4 sm:px-8 sm:py-8">
+            <div className="w-full max-w-3xl text-center">
+              <div className="intro-line mx-auto mb-2.5 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-black/40 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.2em] text-amber-200 sm:mb-4 sm:px-4 sm:py-1.5 sm:text-[11px] sm:tracking-[0.28em]">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                Dự án Khoa học Kỹ thuật
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+              </div>
 
-            <h1 id="intro-title" className="intro-line font-display uppercase" style={{ animationDelay: "0.12s" }}>
-              <span className="intro-title-gold block text-5xl font-extrabold leading-none tracking-tight sm:text-7xl">Hồn Việt</span>
-              <span className="mx-auto mt-3 block max-w-[22ch] text-balance text-sm font-bold leading-snug tracking-[0.14em] text-amber-50/90 sm:max-w-none sm:text-xl">
-                Hành trình khám phá Miền&nbsp;Trung và Tây&nbsp;Nguyên
-              </span>
-            </h1>
+              <h1 id="intro-title" className="intro-line font-display uppercase" style={{ animationDelay: "0.12s" }}>
+                <span className="intro-title-gold block text-4xl font-extrabold leading-none tracking-tight sm:text-7xl">Hồn Việt</span>
+                <span className="mx-auto mt-1.5 block max-w-[26ch] text-balance text-xs font-bold leading-snug tracking-[0.1em] text-amber-50/90 sm:mt-3 sm:max-w-none sm:text-xl sm:tracking-[0.14em]">
+                  Hành trình khám phá Miền&nbsp;Trung và Tây&nbsp;Nguyên
+                </span>
+              </h1>
 
-            <div className="intro-line mx-auto my-5 flex items-center justify-center gap-3" style={{ animationDelay: "0.3s" }}>
-              <span className="h-px w-14 bg-gradient-to-r from-transparent to-amber-300/70 sm:w-24" />
-              <span className="h-2 w-2 rotate-45 border border-amber-300" />
-              <span className="h-px w-14 bg-gradient-to-l from-transparent to-amber-300/70 sm:w-24" />
-            </div>
+              <div className="intro-line mx-auto my-3 flex items-center justify-center gap-3 sm:my-5" style={{ animationDelay: "0.3s" }}>
+                <span className="h-px w-12 bg-gradient-to-r from-transparent to-amber-300/70 sm:w-24" />
+                <span className="h-2 w-2 rotate-45 border border-amber-300" />
+                <span className="h-px w-12 bg-gradient-to-l from-transparent to-amber-300/70 sm:w-24" />
+              </div>
 
-            <div
-              className="intro-line mx-auto max-w-2xl space-y-3 rounded-3xl border border-amber-200/15 bg-black/45 p-5 text-left text-[13px] leading-relaxed text-stone-200 shadow-[0_20px_70px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:p-6 sm:text-[15px] sm:leading-7"
-              style={{ animationDelay: "0.48s" }}
-            >
-              <p>
-                <strong className="text-amber-200">Hồn Việt 3D</strong> là nền tảng trải nghiệm và tương tác số do{" "}
-                <strong className="text-white">Huỳnh Ngọc Duy</strong> và <strong className="text-white">Phạm Nguyễn Bảo Hân</strong>, học sinh{" "}
-                <strong className="text-amber-200">Trường THPT Kon Tum</strong>, xây dựng với mong muốn đưa những giá trị văn hóa truyền thống
-                đến gần hơn với thế hệ trẻ.
-              </p>
-              <p>
-                Thông qua công nghệ 3D và các hình thức khám phá trực quan, dự án mở ra hành trình tìm hiểu những lễ hội, phong tục và nét đẹp
-                văn hóa đặc sắc của miền Trung và Tây Nguyên. Qua đó, góp phần lan tỏa tình yêu di sản, nâng cao ý thức bảo tồn và phát huy bản
-                sắc văn hóa dân tộc trong thời đại số.
-              </p>
-            </div>
-
-            <p
-              className="intro-line mx-auto mt-5 max-w-[30ch] text-balance font-display text-lg font-semibold italic leading-snug text-amber-200 sm:max-w-none sm:text-2xl"
-              style={{ animationDelay: "0.68s" }}
-            >
-              “Hồn Việt 3D – Chạm vào di sản, kết nối những giá trị trường&nbsp;tồn!”
-            </p>
-
-            <div className="intro-line mt-6 flex flex-col items-center gap-2.5" style={{ animationDelay: "0.85s" }}>
-              <button
-                type="button"
-                autoFocus
-                onClick={() => enter(true)}
-                className="intro-cta group inline-flex items-center gap-3 rounded-2xl border border-amber-100/50 bg-gradient-to-r from-[#f6d586] via-[#e0b252] to-[#c8922f] px-7 py-3.5 text-sm font-extrabold uppercase tracking-wider text-[#1a120a] shadow-[0_10px_40px_rgba(224,178,82,0.35)] transition hover:brightness-110 sm:text-base"
+              <div
+                className="intro-line mx-auto max-w-2xl space-y-2 rounded-2xl border border-amber-200/15 bg-black/50 p-3.5 text-left text-xs leading-relaxed text-stone-200 shadow-[0_20px_70px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:space-y-3 sm:rounded-3xl sm:p-6 sm:text-[15px] sm:leading-7"
+                style={{ animationDelay: "0.48s" }}
               >
-                <Music2 className="h-5 w-5" />
-                Bước vào hành trình
-                <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-              </button>
-              <button
-                type="button"
-                onClick={() => enter(false)}
-                className="inline-flex items-center gap-1.5 text-xs text-stone-400 underline-offset-4 transition hover:text-amber-200 hover:underline"
+                <p>
+                  <strong className="text-amber-200">Hồn Việt 3D</strong> là nền tảng trải nghiệm và tương tác số do{" "}
+                  <strong className="text-white">Huỳnh Ngọc Duy</strong> và <strong className="text-white">Phạm Nguyễn Bảo Hân</strong>, học sinh{" "}
+                  <strong className="text-amber-200">Trường THPT Kon Tum</strong>, xây dựng với mong muốn đưa những giá trị văn hóa truyền thống
+                  đến gần hơn với thế hệ trẻ.
+                </p>
+                <p>
+                  Thông qua công nghệ 3D và các hình thức khám phá trực quan, dự án mở ra hành trình tìm hiểu những lễ hội, phong tục và nét đẹp
+                  văn hóa đặc sắc của miền Trung và Tây Nguyên. Qua đó, góp phần lan tỏa tình yêu di sản, nâng cao ý thức bảo tồn và phát huy bản
+                  sắc văn hóa dân tộc trong thời đại số.
+                </p>
+              </div>
+
+              <p
+                className="intro-line mx-auto mt-3 max-w-[32ch] text-balance font-display text-sm font-semibold italic leading-snug text-amber-200 sm:mt-5 sm:max-w-none sm:text-2xl"
+                style={{ animationDelay: "0.68s" }}
               >
-                <VolumeX className="h-3.5 w-3.5" /> Vào không có nhạc nền
-              </button>
+                “Hồn Việt 3D – Chạm vào di sản, kết nối những giá trị trường&nbsp;tồn!”
+              </p>
+
+              <div className="intro-line mt-4 flex flex-col items-center gap-2 sm:mt-6 sm:gap-2.5" style={{ animationDelay: "0.85s" }}>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => enter(true)}
+                  className="intro-cta group inline-flex items-center gap-2.5 rounded-2xl border border-amber-100/50 bg-gradient-to-r from-[#f6d586] via-[#e0b252] to-[#c8922f] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-[#1a120a] shadow-[0_10px_40px_rgba(224,178,82,0.35)] transition hover:brightness-110 sm:gap-3 sm:px-7 sm:py-3.5 sm:text-base"
+                >
+                  <Music2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                  Bước vào hành trình
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 sm:h-5 sm:w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => enter(false)}
+                  className="inline-flex items-center gap-1.5 py-0.5 text-[11px] text-stone-400 underline-offset-4 transition hover:text-amber-200 hover:underline sm:text-xs"
+                >
+                  <VolumeX className="h-3.5 w-3.5" /> Vào không có nhạc nền
+                </button>
+              </div>
             </div>
-          </div>
           </div>
         </div>
       )}

@@ -163,6 +163,22 @@ a[href],
   }
 }
 
+/* Ẩn thanh cuộn ngang cho các dải nút bấm vuốt tay trên di động */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Chiều cao khung nhìn chuẩn cho trình duyệt di động (Safari, Chrome, Zalo) */
+.h-dvh-safe {
+  height: 100vh;
+  height: 100dvh;
+}
+
 
 /* Shared visual language for the public-facing heritage pages */
 .public-site {
@@ -393,7 +409,7 @@ button {
 @keyframes captionIn {
   0% {
     opacity: 0;
-    letter-spacing: 0.9em;
+    letter-spacing: var(--cap-start, 0.9em);
   }
   40%,
   85% {
@@ -401,12 +417,21 @@ button {
   }
   100% {
     opacity: 0.7;
-    letter-spacing: 0.5em;
+    letter-spacing: var(--cap-end, 0.5em);
   }
 }
 
 .intro-assemble-caption {
+  --cap-start: 0.35em;
+  --cap-end: 0.22em;
   animation: captionIn 3.6s ease-out 0.4s both;
+}
+
+@media (min-width: 640px) {
+  .intro-assemble-caption {
+    --cap-start: 0.9em;
+    --cap-end: 0.5em;
+  }
 }
 
 .intro-title-gold {

@@ -16,7 +16,7 @@ export default function HomePage() {
   const [weather, setWeather] = useState<WeatherMode>("auto");
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden select-none">
+    <div className="relative h-dvh-safe w-full overflow-hidden select-none">
       {/* 1. Khung Không gian Địa danh Tĩnh Toàn màn hình (kèm hiệu ứng mưa/nắng/người đi qua & góc trải nghiệm) */}
       <Panorama360Viewer
         isOverviewMode={isOverviewMode}

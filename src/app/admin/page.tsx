@@ -519,53 +519,69 @@ export default function AdminDashboardPage() {
       {/* ====================================================================
           SIDEBAR NAVIGATION
           ==================================================================== */}
-      <aside className="w-full md:w-64 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-4 flex flex-col justify-between shrink-0">
-        <div className="space-y-6">
-          <div className="flex items-center justify-between md:block">
-            <div>
+      <aside className="w-full md:w-64 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-3 sm:p-4 flex flex-col justify-between shrink-0">
+        <div className="space-y-3 md:space-y-6">
+          <div className="flex items-center justify-between gap-2 md:block">
+            <div className="min-w-0">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
                 <Database className="w-3 h-3" /> MongoDB CMS
               </span>
-              <h1 className="font-display text-xl font-bold text-white mt-1.5">
+              <h1 className="font-display text-lg md:text-xl font-bold text-white mt-1 truncate">
                 HỒN VIỆT 3D Admin
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="hidden md:block text-xs text-slate-400">
                 Quản trị dữ liệu Di sản số KHKT
               </p>
             </div>
 
-            <Link
-              href="/"
-              className="md:hidden inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> Về Không Gian 3D
-            </Link>
+            <div className="flex items-center gap-1.5 md:hidden shrink-0">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 text-xs font-semibold bg-amber-400 text-slate-950 px-2.5 py-1.5 rounded-lg"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Trang chủ
+              </Link>
+              <button
+                onClick={() => setShowPwdModal(true)}
+                title="Đổi mật khẩu Admin"
+                className="p-2 rounded-lg bg-slate-800 text-amber-400"
+              >
+                <KeyRound className="w-4 h-4" />
+              </button>
+              <button
+                onClick={handleLogout}
+                title="Đăng xuất"
+                className="p-2 rounded-lg bg-red-950/70 text-red-300 border border-red-500/30"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <nav className="space-y-1.5">
+          <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 md:block md:space-y-1.5 md:overflow-visible md:pb-0">
             <button
               onClick={() => setActiveTab("overview")}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`shrink-0 md:w-full flex items-center gap-2 md:gap-3 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                 activeTab === "overview"
                   ? "bg-amber-400 text-slate-950"
-                  : "text-slate-300 hover:bg-slate-800"
+                  : "bg-slate-800/60 md:bg-transparent text-slate-300 hover:bg-slate-800"
               }`}
             >
-              <LayoutDashboard className="w-4 h-4" />
-              <span>Tổng Quan & Cơ Sở Dữ Liệu</span>
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span>Tổng Quan</span>
             </button>
 
             <button
               onClick={() => setActiveTab("provinces")}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`shrink-0 md:w-full flex items-center justify-between gap-2 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                 activeTab === "provinces"
                   ? "bg-amber-400 text-slate-950"
-                  : "text-slate-300 hover:bg-slate-800"
+                  : "bg-slate-800/60 md:bg-transparent text-slate-300 hover:bg-slate-800"
               }`}
             >
-              <span className="flex items-center gap-3">
-                <MapPin className="w-4 h-4" />
-                <span>Quản Lý Địa Phương</span>
+              <span className="flex items-center gap-2 md:gap-3">
+                <MapPin className="w-4 h-4 shrink-0" />
+                <span>Địa Phương</span>
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
                 {provinces.length}
@@ -574,15 +590,15 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab("artifacts")}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`shrink-0 md:w-full flex items-center justify-between gap-2 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                 activeTab === "artifacts"
                   ? "bg-amber-400 text-slate-950"
-                  : "text-slate-300 hover:bg-slate-800"
+                  : "bg-slate-800/60 md:bg-transparent text-slate-300 hover:bg-slate-800"
               }`}
             >
-              <span className="flex items-center gap-3">
-                <Layers className="w-4 h-4" />
-                <span>Quản Lý Hiện Vật</span>
+              <span className="flex items-center gap-2 md:gap-3">
+                <Layers className="w-4 h-4 shrink-0" />
+                <span>Hiện Vật</span>
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
                 {allArtifacts.length}
@@ -591,15 +607,15 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab("characters_quizzes")}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`shrink-0 md:w-full flex items-center justify-between gap-2 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                 activeTab === "characters_quizzes"
                   ? "bg-amber-400 text-slate-950"
-                  : "text-slate-300 hover:bg-slate-800"
+                  : "bg-slate-800/60 md:bg-transparent text-slate-300 hover:bg-slate-800"
               }`}
             >
-              <span className="flex items-center gap-3">
-                <HelpCircle className="w-4 h-4" />
-                <span>Ngân Hàng Trắc Nghiệm</span>
+              <span className="flex items-center gap-2 md:gap-3">
+                <HelpCircle className="w-4 h-4 shrink-0" />
+                <span>Trắc Nghiệm</span>
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
                 {quizBank.length}
@@ -608,15 +624,15 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab("surveys_progress")}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`shrink-0 md:w-full flex items-center justify-between gap-2 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                 activeTab === "surveys_progress"
                   ? "bg-amber-400 text-slate-950"
-                  : "text-slate-300 hover:bg-slate-800"
+                  : "bg-slate-800/60 md:bg-transparent text-slate-300 hover:bg-slate-800"
               }`}
             >
-              <span className="flex items-center gap-3">
-                <ClipboardList className="w-4 h-4" />
-                <span>Khảo Sát & Tiến Trình</span>
+              <span className="flex items-center gap-2 md:gap-3">
+                <ClipboardList className="w-4 h-4 shrink-0" />
+                <span>Khảo Sát</span>
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/20">
                 {surveys.length}
@@ -625,7 +641,7 @@ export default function AdminDashboardPage() {
           </nav>
         </div>
 
-        <div className="flex flex-col gap-2 pt-5 border-t border-slate-800 mt-4">
+        <div className="hidden md:flex flex-col gap-2 pt-5 border-t border-slate-800 mt-4">
           {adminUser && (
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 mb-1 flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">

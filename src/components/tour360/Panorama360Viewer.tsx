@@ -7,8 +7,18 @@ import { OVERVIEW_HERO_IMAGE, PROVINCE_LANDMARK_IMAGES, getProvinceImage } from 
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import { SceneAmbience, type WeatherMode } from "@/components/scene/SceneAmbience";
 import { RitualCorner } from "@/components/interactive/RitualCorner";
-import { Check, Compass, MapPin, PanelLeftClose, PanelLeftOpen, PlayCircle, Volume2 } from "lucide-react";
-
+import {
+  BookOpen,
+  Check,
+  Compass,
+  Hand,
+  MapPin,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PlayCircle,
+  Volume2,
+  X,
+} from "lucide-react";
 
 interface Panorama360ViewerProps {
   isOverviewMode: boolean;
@@ -17,7 +27,7 @@ interface Panorama360ViewerProps {
   weather: WeatherMode;
 }
 
-// Vị trí ghim 11 tỉnh/thành tĩnh, cân đối trên ảnh Toàn cảnh Miền Trung & Tây Nguyên
+// Vị trí ghim 11 tỉnh/thành trên màn hình ngang (máy tính / máy tính bảng)
 const OVERVIEW_PIN_POSITIONS: Record<string, { x: number; y: number }> = {
   "thanh-hoa": { x: 17, y: 30 },
   "nghe-an": { x: 27, y: 42 },
@@ -31,17 +41,54 @@ const OVERVIEW_PIN_POSITIONS: Record<string, { x: number; y: number }> = {
   "khanh-hoa": { x: 79, y: 57 },
   "lam-dong": { x: 87, y: 42 },
 };
+
+// Vị trí ghim 11 tỉnh/thành bố cục dọc cho màn hình điện thoại (< 640px) – không chồng lấn, không tràn mép
+const MOBILE_OVERVIEW_PIN_POSITIONS: Record<string, { x: number; y: number }> = {
+  "thanh-hoa": { x: 27, y: 18 },
+  "nghe-an": { x: 72, y: 21 },
+  "ha-tinh": { x: 27, y: 28 },
+  "quang-tri": { x: 72, y: 31 },
+  "thanh-pho-hue": { x: 27, y: 38 },
+  "da-nang": { x: 73, y: 41 },
+  "gia-lai": { x: 27, y: 48 },
+  "quang-ngai": { x: 72, y: 51 },
+  "dak-lak": { x: 27, y: 58 },
+  "khanh-hoa": { x: 72, y: 60 },
+  "lam-dong": { x: 50, y: 68 },
+};
+
 const ARTIFACT_SLOTS_WITH_CARD = [
-  { x: 44, y: 28 }, { x: 68, y: 26 }, { x: 56, y: 41 },
-  { x: 82, y: 39 }, { x: 42, y: 56 }, { x: 65, y: 57 }, { x: 84, y: 61 },
+  { x: 44, y: 28 },
+  { x: 68, y: 26 },
+  { x: 56, y: 41 },
+  { x: 82, y: 39 },
+  { x: 42, y: 56 },
+  { x: 65, y: 57 },
+  { x: 84, y: 61 },
 ];
+
 const ARTIFACT_SLOTS_FULL = [
-  { x: 24, y: 29 }, { x: 52, y: 26 }, { x: 78, y: 30 },
-  { x: 36, y: 45 }, { x: 66, y: 46 }, { x: 26, y: 61 },
-  { x: 55, y: 62 }, { x: 82, y: 60 },
+  { x: 24, y: 29 },
+  { x: 52, y: 26 },
+  { x: 78, y: 30 },
+  { x: 36, y: 45 },
+  { x: 66, y: 46 },
+  { x: 26, y: 61 },
+  { x: 55, y: 62 },
+  { x: 82, y: 60 },
 ];
 
-
+// Ghim hiện vật bố cục 2 cột so le thoáng đãng trên màn hình dọc di động (< 640px)
+const MOBILE_ARTIFACT_SLOTS = [
+  { x: 27, y: 21 },
+  { x: 73, y: 24 },
+  { x: 27, y: 33 },
+  { x: 73, y: 36 },
+  { x: 27, y: 45 },
+  { x: 73, y: 48 },
+  { x: 28, y: 57 },
+  { x: 72, y: 60 },
+];
 
 export function Panorama360Viewer({
   isOverviewMode,
@@ -59,20 +106,42 @@ export function Panorama360Viewer({
     lowSpecMode,
   } = useHeritage();
 
-  const [showInfoCard, setShowInfoCard] = useState<boolean>(true);
+  // Mặc định ẩn thẻ thông tin & góc trải nghiệm trên di động để màn hình thoáng sạch; chỉ mở sẵn trên màn hình lớn
+  const [showInfoCard, setShowInfoCard] = useState<boolean>(false);
+  const [ritualOpen, setRitualOpen] = useState<boolean>(false);
   const [showExploreTip, setShowExploreTip] = useState<boolean>(false);
-  const [groundOffset, setGroundOffset] = useState<number>(118);
-  const slots = showInfoCard ? ARTIFACT_SLOTS_WITH_CARD : ARTIFACT_SLOTS_FULL;
+  const [isMobile, setIsMobile] = useState<boolean>(false);
+  const [groundOffset, setGroundOffset] = useState<number>(72);
 
-  // Chân người đi qua luôn nằm ngay trên thanh chọn địa phương
   useEffect(() => {
-    const update = () => setGroundOffset(window.innerWidth < 640 ? 108 : 146);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    const w = window.innerWidth;
+    setShowInfoCard(w >= 1024);
+    setRitualOpen(w >= 1280);
+
+    const updateViewport = () => {
+      const mobile = window.innerWidth < 640;
+      setIsMobile(mobile);
+      // Chân người đi qua luôn nằm ngay trên thanh chọn địa phương
+      setGroundOffset(mobile ? 72 : 146);
+    };
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
+  // Trên điện thoại, khi chuyển sang tỉnh khác thì tự đóng bảng đang mở để nhìn trọn không gian mới
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      setShowInfoCard(false);
+      setRitualOpen(false);
+    }
+  }, [activeProvince.id]);
 
+  const slots = isMobile
+    ? MOBILE_ARTIFACT_SLOTS
+    : showInfoCard
+    ? ARTIFACT_SLOTS_WITH_CARD
+    : ARTIFACT_SLOTS_FULL;
 
   const currentHeroImage = isOverviewMode
     ? OVERVIEW_HERO_IMAGE
@@ -88,9 +157,7 @@ export function Panorama360Viewer({
   ).length;
 
   return (
-    <div
-      className="relative w-screen h-screen overflow-hidden select-none bg-slate-950"
-    >
+    <div className="relative h-dvh-safe w-full overflow-hidden select-none bg-slate-950">
       {/* ====================================================================
           1. ẢNH ĐỊA DANH TĨNH TOÀN MÀN HÌNH (SIÊU NHẸ, KHÔNG CHUYỂN ĐỘNG NỀN)
           ==================================================================== */}
@@ -100,12 +167,12 @@ export function Panorama360Viewer({
           src={currentHeroImage}
           alt={currentCaption}
           decoding="async"
-          className={`scene-fade w-full h-full object-cover ${
+          className={`scene-fade h-full w-full object-cover ${
             isNight ? "brightness-50" : "brightness-95"
           }`}
           draggable={false}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/75 pointer-events-none" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/75" />
       </div>
 
       {/* 2. HIỆU ỨNG KHÔNG GIAN: nắng, mưa, mây, đom đóm & người đi qua (tự tắt ở chế độ máy yếu) */}
@@ -118,13 +185,18 @@ export function Panorama360Viewer({
       />
 
       {/* ====================================================================
-          3. HỆ THỐNG GHIM TƯƠNG TÁC TĨNH, ĐƠN GIẢN, HIỆN ĐẠI (0% GPU ANIMATION)
+          3. HỆ THỐNG GHIM TƯƠNG TÁC TĨNH, ĐƠN GIẢN, KHÔNG ĐÈ NHAU TRÊN DI ĐỘNG
           ==================================================================== */}
-      <div className="absolute inset-0 z-10 pointer-events-none">
+      <div className="pointer-events-none absolute inset-0 z-10">
         {isOverviewMode
           ? /* CHẾ ĐỘ TOÀN CẢNH: 11 Ghim Tỉnh / Thành phố */
             provinces.map((prov) => {
-              const pos = OVERVIEW_PIN_POSITIONS[prov.id] || { x: 50, y: 50 };
+              const pos = isMobile
+                ? MOBILE_OVERVIEW_PIN_POSITIONS[prov.id] || { x: 50, y: 50 }
+                : OVERVIEW_PIN_POSITIONS[prov.id] || { x: 50, y: 50 };
+              const shortName =
+                prov.id === "thanh-pho-hue" ? "TP. Huế" : prov.name;
+
               return (
                 <div
                   key={prov.id}
@@ -134,23 +206,25 @@ export function Panorama360Viewer({
                     selectProvince(prov.id, true);
                     setIsOverviewMode(false);
                   }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer group flex flex-col items-center"
+                  className="group pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center"
                 >
-                  <div className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-slate-900/95 hover:bg-slate-800 border border-white/25 group-hover:border-amber-400 shadow-lg transition-colors">
-                    <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
-                      <MapPin className="w-3.5 h-3.5 stroke-[2.2]" />
+                  <div className="flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-900/95 py-0.5 pl-1 pr-2.5 shadow-lg transition-colors hover:bg-slate-800 group-hover:border-amber-400 sm:gap-2 sm:py-1 sm:pl-1.5 sm:pr-3">
+                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[10px] font-extrabold text-slate-950 sm:h-6 sm:w-6">
+                      <span className="sm:hidden">{prov.order}</span>
+                      <MapPin className="hidden h-3.5 w-3.5 stroke-[2.2] sm:block" />
                     </div>
-                    <span className="text-white font-semibold text-xs whitespace-nowrap">
-                      {prov.name}
+                    <span className="whitespace-nowrap text-[11px] font-semibold text-white sm:text-xs">
+                      <span className="sm:hidden">{shortName}</span>
+                      <span className="hidden sm:inline">{prov.name}</span>
                     </span>
                     {prov.isPilot && (
-                      <span className="bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full">
+                      <span className="hidden rounded-full border border-amber-400/40 bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300 sm:inline-block">
                         Mẫu
                       </span>
                     )}
                   </div>
-                  <div className="w-px h-2 bg-amber-400/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-white" />
+                  <div className="hidden h-2 w-px bg-amber-400/80 sm:block" />
+                  <span className="hidden h-2.5 w-2.5 rounded-full border border-white bg-amber-400 sm:block" />
                 </div>
               );
             })
@@ -158,6 +232,8 @@ export function Panorama360Viewer({
             activeProvince.objects.map((obj, idx) => {
               const slot = slots[idx % slots.length];
               const isDiscovered = discoveredArtifacts.includes(obj.id);
+              const compactName = obj.name.replace(/\s*\([^)]*\)\s*/g, "").trim();
+
               return (
                 <div
                   key={obj.id}
@@ -166,17 +242,17 @@ export function Panorama360Viewer({
                     e.stopPropagation();
                     openArtifactModal(obj, activeProvince);
                   }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer group flex flex-col items-center hover:z-30"
+                  className="group pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center hover:z-30"
                 >
                   <div
-                    className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full border shadow-lg transition-colors ${
+                    className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 shadow-lg transition-colors sm:gap-2 sm:py-1.5 sm:pl-1.5 sm:pr-3.5 ${
                       isDiscovered
-                        ? "bg-slate-900/95 border-emerald-400/70 hover:border-emerald-300"
-                        : "bg-slate-900/95 border-white/25 hover:border-amber-400 hover:bg-slate-800"
+                        ? "border-emerald-400/70 bg-slate-900/95 hover:border-emerald-300"
+                        : "border-white/25 bg-slate-900/95 hover:border-amber-400 hover:bg-slate-800"
                     }`}
                   >
                     <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full sm:h-7 sm:w-7 ${
                         isDiscovered
                           ? "bg-emerald-400 text-slate-950"
                           : "bg-amber-400 text-slate-950"
@@ -185,70 +261,140 @@ export function Panorama360Viewer({
                       <ModernCategoryIcon
                         visualType={obj.visualType}
                         category={obj.category}
-                        className="w-3.5 h-3.5 stroke-[2.2]"
+                        className="h-3 w-3 stroke-[2.2] sm:h-3.5 sm:w-3.5"
                       />
                     </div>
 
-                    <span className="text-white font-semibold text-xs whitespace-nowrap">
-                      {obj.name}
+                    <span className="max-w-[114px] truncate text-[11px] font-semibold text-white sm:max-w-none sm:text-xs">
+                      <span className="sm:hidden">{compactName || obj.name}</span>
+                      <span className="hidden sm:inline">{obj.name}</span>
                     </span>
-                    <PlayCircle className="h-3.5 w-3.5 shrink-0 text-amber-200" aria-label="Mở video minh họa hoặc tư liệu" />
+
+                    <PlayCircle
+                      className="hidden h-3.5 w-3.5 shrink-0 text-amber-200 sm:block"
+                      aria-label="Mở video minh họa hoặc tư liệu"
+                    />
 
                     {isDiscovered && (
-                      <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[2.5]" />
+                      <Check className="h-3 w-3 shrink-0 stroke-[2.5] text-emerald-400 sm:h-3.5 sm:w-3.5" />
                     )}
                   </div>
 
                   <div
-                    className={`w-px h-2.5 ${
+                    className={`h-1.5 w-px sm:h-2.5 ${
                       isDiscovered ? "bg-emerald-400" : "bg-amber-400"
                     }`}
                   />
                   <span
-                    className={`w-2.5 h-2.5 rounded-full border border-white ${
+                    className={`h-2 w-2 rounded-full border border-white sm:h-2.5 sm:w-2.5 ${
                       isDiscovered ? "bg-emerald-400" : "bg-amber-400"
                     }`}
                   />
                 </div>
               );
             })}
-
       </div>
 
       {/* ====================================================================
-          4. THẺ THÔNG TIN ĐỊA PHƯƠNG & NHIỆM VỤ (GỌN NHẸ, KHÔNG DÙNG BLUR NẶNG)
+          4. CẶP NÚT GỌN TRÊN DI ĐỘNG: "THÔNG TIN" & "TRẢI NGHIỆM" (MẶC ĐỊNH ẨN BẢNG)
           ==================================================================== */}
       {!isOverviewMode && (
-        <div className="fixed left-3 top-28 z-30 w-[min(350px,calc(100vw-1.5rem))] sm:left-5 sm:top-28 sm:w-[min(370px,calc(100vw-2.5rem))]">
+        <div className="fixed bottom-[74px] left-3 z-30 flex items-center gap-1.5 sm:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setShowInfoCard((prev) => {
+                const next = !prev;
+                if (next) setRitualOpen(false);
+                return next;
+              });
+            }}
+            aria-expanded={showInfoCard}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold shadow-xl backdrop-blur-xl transition ${
+              showInfoCard
+                ? "border-amber-300 bg-amber-300 text-slate-950"
+                : "border-white/20 bg-slate-950/90 text-white"
+            }`}
+          >
+            <BookOpen className={`h-3.5 w-3.5 ${showInfoCard ? "text-slate-950" : "text-amber-300"}`} />
+            <span>Thông tin</span>
+            <span
+              className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold ${
+                showInfoCard ? "bg-slate-950/15 text-slate-950" : "bg-amber-300/15 text-amber-200"
+              }`}
+            >
+              {discoveredInProvinceCount}/{activeProvince.objects.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setRitualOpen((prev) => {
+                const next = !prev;
+                if (next) setShowInfoCard(false);
+                return next;
+              });
+            }}
+            aria-expanded={ritualOpen}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold shadow-xl backdrop-blur-xl transition ${
+              ritualOpen
+                ? "border-amber-300 bg-amber-300 text-slate-950"
+                : "border-amber-200/30 bg-slate-950/90 text-white"
+            }`}
+          >
+            <Hand className={`h-3.5 w-3.5 ${ritualOpen ? "text-slate-950" : "text-amber-300"}`} />
+            <span>Trải nghiệm</span>
+          </button>
+        </div>
+      )}
+
+      {/* ====================================================================
+          5. THẺ THÔNG TIN ĐỊA PHƯƠNG & NHIỆM VỤ
+          ==================================================================== */}
+      {!isOverviewMode && (
+        <>
+          {/* Lớp mờ đóng nhanh khi mở thẻ thông tin trên di động */}
+          {showInfoCard && (
+            <div
+              onClick={() => setShowInfoCard(false)}
+              aria-hidden="true"
+              className="fixed inset-0 z-30 bg-black/50 sm:hidden"
+            />
+          )}
+
           {showInfoCard ? (
-            <div className="max-h-[calc(100vh-18rem)] space-y-3 overflow-y-auto rounded-[22px] border border-white/15 bg-[#101923]/90 p-3.5 text-white shadow-[0_18px_55px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:max-h-[calc(100vh-20rem)] sm:space-y-3.5 sm:p-4 xl:max-h-[calc(100vh-23rem)]">
+            <div className="chat-pop fixed inset-x-3 bottom-[118px] z-40 max-h-[calc(100dvh-11rem)] space-y-3 overflow-y-auto rounded-[22px] border border-white/15 bg-[#101923]/95 p-3.5 text-white shadow-[0_18px_55px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-24 sm:z-30 sm:max-h-[calc(100vh-19rem)] sm:w-[min(370px,calc(100vw-2.5rem))] sm:space-y-3.5 sm:p-4 lg:top-28 xl:max-h-[calc(100vh-23rem)]">
               {/* Top Meta & Collapse Button */}
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex max-w-[calc(100%-2.25rem)] items-center gap-1.5 rounded-full border border-amber-200/20 bg-amber-200/[0.08] px-3 py-1.5 text-[9px] font-bold uppercase leading-snug tracking-[0.08em] text-amber-100 sm:text-[10px]">
-                  <MapPin className="w-3 h-3 stroke-[2.2]" />
-                  {activeProvince.subRegion}
+                <span className="inline-flex max-w-[calc(100%-2.25rem)] items-center gap-1.5 rounded-full border border-amber-200/20 bg-amber-200/[0.08] px-3 py-1 text-[9px] font-bold uppercase leading-snug tracking-[0.08em] text-amber-100 sm:py-1.5 sm:text-[10px]">
+                  <MapPin className="h-3 w-3 shrink-0 stroke-[2.2]" />
+                  <span className="truncate">{activeProvince.subRegion}</span>
                 </span>
 
                 <button
+                  type="button"
                   onClick={() => setShowInfoCard(false)}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-slate-300 transition hover:border-amber-200/30 hover:bg-amber-200/10 hover:text-amber-100"
-                  title="Thu gọn thẻ thông tin"
+                  title="Đóng thẻ thông tin"
+                  aria-label="Đóng thẻ thông tin"
                 >
-                  <PanelLeftClose className="w-3.5 h-3.5" />
+                  <X className="h-4 w-4 sm:hidden" />
+                  <PanelLeftClose className="hidden h-3.5 w-3.5 sm:block" />
                 </button>
               </div>
 
               {/* Title & Progress */}
               <div>
-                <h2 className="mt-3 border-b border-white/[0.08] pb-3">
+                <h2 className="mt-2 border-b border-white/[0.08] pb-2.5 text-sm text-amber-200 sm:mt-3 sm:pb-3">
                   {activeProvince.order}. {activeProvince.name} –{" "}
-                  <span className="font-display text-xl font-bold leading-tight tracking-tight text-white sm:text-[1.4rem]">
+                  <span className="font-display text-lg font-bold leading-tight tracking-tight text-white sm:text-[1.35rem]">
                     {activeProvince.spaceTitle.replace("Không gian ", "")}
                   </span>
                 </h2>
 
-                <div className="mt-3 space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
-                  <div className="mb-1.5 flex items-center justify-between text-[10px]">
+                <div className="mt-2.5 space-y-1.5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 sm:mt-3 sm:space-y-2 sm:p-3">
+                  <div className="flex items-center justify-between text-[10px]">
                     <span className="text-slate-400">Tiến độ khám phá</span>
                     <span className="font-semibold text-amber-200">
                       {discoveredInProvinceCount}/{activeProvince.objects.length} hiện vật
@@ -271,9 +417,39 @@ export function Panorama360Viewer({
               </div>
 
               {/* Summary */}
-              <p className="text-xs leading-relaxed text-slate-300 line-clamp-3 sm:line-clamp-4">
+              <p className="line-clamp-3 text-xs leading-relaxed text-slate-300 sm:line-clamp-4">
                 {activeProvince.summary}
               </p>
+
+              {/* Danh sách chọn nhanh hiện vật trên di động */}
+              <div className="space-y-1.5 sm:hidden">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                  Chạm nhanh hiện vật
+                </p>
+                <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+                  {activeProvince.objects.map((obj) => {
+                    const done = discoveredArtifacts.includes(obj.id);
+                    return (
+                      <button
+                        key={obj.id}
+                        type="button"
+                        onClick={() => {
+                          setShowInfoCard(false);
+                          openArtifactModal(obj, activeProvince);
+                        }}
+                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          done
+                            ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-100"
+                            : "border-white/15 bg-white/[0.05] text-slate-200"
+                        }`}
+                      >
+                        {done ? "✓ " : ""}
+                        {obj.name.replace(/\s*\([^)]*\)\s*/g, "").trim() || obj.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               {showExploreTip && (
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
@@ -283,50 +459,70 @@ export function Panorama360Viewer({
                   </div>
                   <p className="text-xs leading-relaxed text-slate-300">{activeProvince.questHint}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {activeProvince.coreValues.map((value) => <span key={value} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-slate-300">{value}</span>)}
+                    {activeProvince.coreValues.map((value) => (
+                      <span key={value} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-slate-300">
+                        {value}
+                      </span>
+                    ))}
                   </div>
                 </div>
               )}
 
-
               <div className="grid grid-cols-2 gap-2">
                 <button
+                  type="button"
                   onClick={() => setShowExploreTip((show) => !show)}
                   aria-expanded={showExploreTip}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.08]"
                 >
-                  <Compass className="h-4 w-4 text-amber-200" />
-                  {showExploreTip ? "Ẩn gợi ý" : "Gợi ý khám phá"}
+                  <Compass className="h-4 w-4 shrink-0 text-amber-200" />
+                  <span className="truncate">{showExploreTip ? "Ẩn gợi ý" : "Gợi ý"}</span>
                 </button>
                 <button
-                  onClick={() => playSoundWithSubtitle(
-                    activeProvince.objects[0]?.soundPreset || "gong-xodang",
-                    activeProvince.objects[0]?.soundSubtitle || `Âm thanh không gian: ${activeProvince.spaceTitle}`,
-                    activeProvince.name
-                  )}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-amber-300 px-3 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-200"
+                  type="button"
+                  onClick={() =>
+                    playSoundWithSubtitle(
+                      activeProvince.objects[0]?.soundPreset || "gong-xodang",
+                      activeProvince.objects[0]?.soundSubtitle || `Âm thanh không gian: ${activeProvince.spaceTitle}`,
+                      activeProvince.name
+                    )
+                  }
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-300 px-3 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-200"
                 >
-                  <Volume2 className="h-4 w-4" /> Nghe thuyết minh
+                  <Volume2 className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Thuyết minh</span>
                 </button>
               </div>
             </div>
           ) : (
+            /* Nút mở lại thẻ trên máy tính bảng / máy tính (>= 640px) */
             <button
+              type="button"
               onClick={() => setShowInfoCard(true)}
               title="Hiện thẻ thông tin địa phương"
               aria-label="Hiện thẻ thông tin địa phương"
-              className="fixed left-3 top-28 z-30 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-slate-950/90 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:border-amber-200/40 hover:text-amber-100 sm:left-5"
+              className="fixed left-5 top-24 z-30 hidden items-center gap-2 rounded-xl border border-white/20 bg-slate-950/90 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:border-amber-200/40 hover:text-amber-100 sm:inline-flex lg:top-28"
             >
-              <PanelLeftOpen className="w-4 h-4 text-amber-400" />
+              <PanelLeftOpen className="h-4 w-4 text-amber-400" />
               <span>Hiện thẻ {activeProvince.name}</span>
             </button>
           )}
-        </div>
+        </>
       )}
 
-      {/* 5. GÓC TRẢI NGHIỆM: gõ chiêng, đánh trống, dâng hương (chỉ khi đang xem một địa phương) */}
-      {!isOverviewMode && <RitualCorner />}
-
+      {/* 6. GÓC TRẢI NGHIỆM: gõ chiêng, đánh trống, dâng hương (mặc định thu gọn trên điện thoại) */}
+      {!isOverviewMode && (
+        <RitualCorner
+          open={ritualOpen}
+          onOpenChange={(val) => {
+            setRitualOpen(val);
+            if (val && typeof window !== "undefined" && window.innerWidth < 640) {
+              setShowInfoCard(false);
+            }
+          }}
+          hideMobileTrigger
+        />
+      )}
     </div>
   );
 }

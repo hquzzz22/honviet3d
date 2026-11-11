@@ -435,11 +435,13 @@ button {
 }
 
 .intro-title-gold {
-  background: linear-gradient(180deg, #fff6d8 0%, #f6d586 45%, #c8922f 100%);
+  display: block;
+  padding: 0.22em 0.12em 0.16em;
+  line-height: 1.35;
+  background: linear-gradient(180deg, #fff8de 8%, #fce5a2 42%, #e0b252 68%, #c48b28 90%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 4px 24px rgba(224, 178, 82, 0.35));
 }
 
 @keyframes moteFloat {

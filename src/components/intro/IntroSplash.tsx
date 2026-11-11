@@ -366,8 +366,10 @@ export function IntroSplash() {
               </div>
 
               <h1 id="intro-title" className="intro-line font-display uppercase" style={{ animationDelay: "0.12s" }}>
-                <span className="intro-title-gold block text-4xl font-extrabold leading-none tracking-tight sm:text-7xl">Hồn Việt</span>
-                <span className="mx-auto mt-1.5 block max-w-[26ch] text-balance text-xs font-bold leading-snug tracking-[0.1em] text-amber-50/90 sm:mt-3 sm:max-w-none sm:text-xl sm:tracking-[0.14em]">
+                <span className="intro-title-gold -mt-1.5 -mb-1 text-3xl font-extrabold tracking-tight sm:-mt-2 sm:-mb-1.5 sm:text-5xl md:text-[56px]">
+                  Hồn Việt
+                </span>
+                <span className="mx-auto mt-1 block max-w-[26ch] text-balance text-xs font-bold leading-snug tracking-[0.1em] text-amber-50/90 sm:mt-2 sm:max-w-none sm:text-lg md:text-xl sm:tracking-[0.14em]">
                   Hành trình khám phá Miền&nbsp;Trung và Tây&nbsp;Nguyên
                 </span>
               </h1>

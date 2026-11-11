@@ -45,7 +45,7 @@ export function HeroPortal() {
 
             <h1 className="font-display text-3xl font-bold leading-tight text-stone-100 sm:text-5xl lg:text-6xl">
               HỒN VIỆT 3D
-              <span className="mt-1 block bg-gradient-to-r from-dongson-light via-dongson to-vermilion-light bg-clip-text text-transparent">
+              <span className="mt-1 block bg-gradient-to-r from-dongson-light via-dongson to-vermilion-light bg-clip-text py-1 leading-[1.3] text-transparent">
                 Hành Trình Đánh Thức Di Sản
               </span>
             </h1>

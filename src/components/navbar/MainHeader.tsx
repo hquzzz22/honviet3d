@@ -12,12 +12,14 @@ import {
   Layers,
   MapPin,
   Menu,
+  MessageSquareHeart,
   Music2,
   Trophy,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
+import { FeedbackSurveyModal } from "@/components/survey/FeedbackSurveyCard";
 
 const NAV_PAGES = [
   {
@@ -65,8 +67,10 @@ export function MainHeader() {
   } = useHeritage();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [surveyOpen, setSurveyOpen] = useState(false);
 
   return (
+    <>
     <header className="sticky top-0 z-40 flex h-14 select-none items-center justify-between border-b border-white/10 bg-slate-950/90 px-3 shadow-[0_8px_30px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:h-16 sm:px-6 lg:px-8">
       {/* Left: Back to Home + Brand */}
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
@@ -130,6 +134,16 @@ export function MainHeader() {
           ) : (
             <VolumeX className="h-4 w-4 text-slate-500" />
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSurveyOpen(true)}
+          title="Đánh giá trải nghiệm Hồn Việt 3D"
+          className="hidden h-9 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400 hover:text-slate-950 sm:inline-flex"
+        >
+          <MessageSquareHeart className="h-4 w-4" />
+          <span>Đánh giá</span>
         </button>
 
         {/* Nút 3 gạch bên góc phải */}
@@ -240,9 +254,38 @@ export function MainHeader() {
                 </Link>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setSurveyOpen(true);
+              }}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-left transition-colors hover:bg-amber-400/25 sm:py-2.5"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-slate-950">
+                  <MessageSquareHeart className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <div className="truncate text-xs font-bold text-amber-100">
+                    Đánh Giá Trải Nghiệm (15s)
+                  </div>
+                  <div className="hidden truncate text-[10px] text-amber-200/75 sm:block">
+                    Gửi phản hồi thực nghiệm phục vụ đề tài KHKT
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-amber-300" />
+            </button>
           </div>
         )}
       </div>
     </header>
+    <FeedbackSurveyModal
+      open={surveyOpen}
+      onClose={() => setSurveyOpen(false)}
+    />
+    </>
   );
 }

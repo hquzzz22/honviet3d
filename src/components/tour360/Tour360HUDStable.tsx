@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Ban,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   CloudRain,
@@ -15,6 +14,7 @@ import {
   Layers,
   MapPin,
   Menu,
+  MessageSquareHeart,
   Moon,
   Music2,
   Sparkles,
@@ -27,6 +27,7 @@ import {
 import { useHeritage } from "@/context/HeritageContext";
 import { PROVINCE_LANDMARK_IMAGES } from "@/lib/landmark-images";
 import type { WeatherMode } from "@/components/scene/SceneAmbience";
+import { FeedbackSurveyModal } from "@/components/survey/FeedbackSurveyCard";
 
 type Props = {
   isOverviewMode: boolean;
@@ -49,13 +50,13 @@ const LINKS = [
   ["/bao-tang", "Bảo tàng hiện vật", Layers],
   ["/nhiem-vu", "Hoạt động & Trò chơi", Trophy],
   ["/gioi-thieu", "Cổng thông tin di sản", Landmark],
-  ["/ho-so-khkt", "Hồ sơ dự án KHKT", BookOpen],
 ] as const;
 
 export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNight, weather, setWeather }: Props) {
   const { provinces, activeProvince, selectProvince, audioEnabled, toggleAudio, musicEnabled, toggleMusic, openIntro } = useHeritage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [surveyOpen, setSurveyOpen] = useState(false);
   const [carouselStart, setCarouselStart] = useState(0);
   const mobileItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -236,6 +237,18 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
           >
             {isNight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
+          <button
+            onClick={() => {
+              setMenuOpen(false);
+              setWeatherOpen(false);
+              setSurveyOpen(true);
+            }}
+            aria-label="Đánh giá trải nghiệm"
+            title="Đánh giá trải nghiệm (15 giây)"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-rose-300 hover:bg-white/10"
+          >
+            <MessageSquareHeart className="h-4 w-4" />
+          </button>
           {!isOverviewMode && (
             <button
               onClick={() => setIsOverviewMode(true)}
@@ -338,6 +351,18 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
                 <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-slate-500" />
               </Link>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setSurveyOpen(true);
+              }}
+              className="flex w-full items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-400/15 p-2.5 text-left text-xs font-bold text-amber-200 transition hover:bg-amber-400/25"
+            >
+              <MessageSquareHeart className="h-4 w-4 shrink-0 text-amber-300" />
+              <span className="truncate">Đánh giá trải nghiệm (15s)</span>
+              <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-amber-300/70" />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -446,6 +471,11 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
           </button>
         </div>
       </div>
+
+      <FeedbackSurveyModal
+        open={surveyOpen}
+        onClose={() => setSurveyOpen(false)}
+      />
     </>
   );
 }

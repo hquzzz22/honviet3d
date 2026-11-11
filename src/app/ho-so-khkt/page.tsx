@@ -1,5 +1,5 @@
 ﻿import { redirect } from "next/navigation";
 
 export default function HoSoKhktPage() {
-  redirect("/gioi-thieu");
+  redirect("/gioi-thieu#khao-sat");
 }

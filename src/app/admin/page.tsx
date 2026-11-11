@@ -77,6 +77,7 @@ interface SurveyRecord {
   retentionLevel: string;
   usabilityLevel: string;
   participantRole: string;
+  comment?: string;
   createdAt?: string;
 }
 
@@ -472,6 +473,7 @@ export default function AdminDashboardPage() {
       "Mức độ hứng thú",
       "Khả năng ghi nhớ",
       "Tính dễ sử dụng",
+      "Góp ý / Cảm nhận thêm",
       "Thời gian gửi",
     ]);
 
@@ -482,6 +484,7 @@ export default function AdminDashboardPage() {
         s.interestLevel,
         s.retentionLevel,
         s.usabilityLevel,
+        s.comment || "",
         s.createdAt ? new Date(s.createdAt).toLocaleString("vi-VN") : "",
       ]);
     });
@@ -1850,7 +1853,7 @@ export default function AdminDashboardPage() {
 
                   {surveys.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-400 bg-slate-950 rounded-xl">
-                      Chưa có phiếu khảo sát nào. Bạn có thể gửi thử từ mục Hồ Sơ KHKT trên trang chính.
+                      Chưa có phiếu khảo sát nào. Người dùng có thể bấm nút <strong>Đánh giá</strong> ngay trên thanh công cụ 3D, trên Header hoặc ở cuối trang Nhiệm vụ / Giới thiệu để gửi phản hồi.
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
@@ -1861,6 +1864,8 @@ export default function AdminDashboardPage() {
                             <th className="py-2.5 px-3">Mức độ hứng thú</th>
                             <th className="py-2.5 px-3">Khả năng ghi nhớ</th>
                             <th className="py-2.5 px-3">Tính dễ sử dụng</th>
+                            <th className="py-2.5 px-3">Góp ý thêm</th>
+                            <th className="py-2.5 px-3">Thời gian</th>
                             <th className="py-2.5 px-3 text-right">Xóa</th>
                           </tr>
                         </thead>
@@ -1878,6 +1883,12 @@ export default function AdminDashboardPage() {
                               </td>
                               <td className="py-2.5 px-3 text-emerald-300">
                                 {s.usabilityLevel}
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-300 max-w-[220px] truncate" title={s.comment || ""}>
+                                {s.comment || <span className="text-slate-600">—</span>}
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-400 whitespace-nowrap">
+                                {s.createdAt ? new Date(s.createdAt).toLocaleString("vi-VN") : "—"}
                               </td>
                               <td className="py-2.5 px-3 text-right">
                                 <button

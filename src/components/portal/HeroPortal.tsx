@@ -57,10 +57,19 @@ export function HeroPortal() {
               <strong className="text-dongson-light">72 hiện vật tương tác</strong>, lắng nghe âm thanh có phụ đề và tham gia các hoạt động khám phá di sản.
             </p>
 
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dongson/25 bg-white/[0.04] px-4 py-2.5 text-xs text-stone-300 sm:text-sm">
+              <span className="font-bold uppercase tracking-wider text-dongson">Nhóm thực hiện:</span>
+              <span className="font-semibold text-stone-100">Huỳnh Ngọc Duy</span>
+              <span className="text-stone-500">&</span>
+              <span className="font-semibold text-stone-100">Phạm Nguyễn Bảo Hân</span>
+              <span className="text-stone-500">–</span>
+              <span>Trường THPT Kon Tum</span>
+            </div>
+
             <div className="flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => {
-                  selectProvince("quang-ngai", false);
+                  selectProvince("quang-ngai", true);
                   router.push("/");
                 }}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-dongson to-dongson-dark text-lacquer-950 border border-dongson-light shadow-lg shadow-dongson/25 hover:brightness-110 transition"

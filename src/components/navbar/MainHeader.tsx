@@ -13,6 +13,7 @@ import {
   Layers,
   MapPin,
   Menu,
+  Music2,
   ShieldCheck,
   Trophy,
   Volume2,
@@ -47,8 +48,8 @@ const NAV_PAGES = [
   },
   {
     href: "/gioi-thieu",
-    label: "Cổng Di Sản & Chọn Nhân Vật",
-    subLabel: "Ý tưởng KHKT & 4 nhân vật đồng hành (Mục I, IV)",
+    label: "Giới Thiệu Dự Án Hồn Việt",
+    subLabel: "Thông điệp dự án & bảng tổng hợp 11 không gian văn hóa",
     icon: Landmark,
   },
   {
@@ -67,6 +68,8 @@ export function MainHeader() {
     score,
     audioEnabled,
     toggleAudio,
+    musicEnabled,
+    toggleMusic,
   } = useHeritage();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,8 +112,18 @@ export function MainHeader() {
         </div>
 
         <button
+          onClick={toggleMusic}
+          title={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
+          aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
+          className="relative w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center transition-colors"
+        >
+          <Music2 className={`w-4 h-4 ${musicEnabled ? "text-amber-400" : "text-slate-500"}`} />
+          {!musicEnabled && <span className="absolute h-[1.5px] w-5 rotate-45 rounded bg-slate-400" />}
+        </button>
+
+        <button
           onClick={toggleAudio}
-          title={audioEnabled ? "Tắt âm thanh" : "Bật âm thanh"}
+          title={audioEnabled ? "Tắt âm thanh hiệu ứng" : "Bật âm thanh hiệu ứng"}
           className="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-200 transition-colors"
         >
           {audioEnabled ? (

@@ -33,7 +33,8 @@ export function InteractiveMapSection() {
   );
 
   const handleGoToProvinceHome = (provinceId: string) => {
-    selectProvince(provinceId, false);
+    // true = mở thẳng không gian của tỉnh ở trang chủ (không dừng ở toàn cảnh)
+    selectProvince(provinceId, true);
     router.push("/");
   };
 

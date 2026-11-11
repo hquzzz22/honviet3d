@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useHeritage } from "@/context/HeritageContext";
 import { OVERVIEW_HERO_IMAGE, PROVINCE_LANDMARK_IMAGES, getProvinceImage } from "@/lib/landmark-images";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
+import { SceneAmbience, type WeatherMode } from "@/components/scene/SceneAmbience";
+import { RitualCorner } from "@/components/interactive/RitualCorner";
 import { Check, Compass, MapPin, PanelLeftClose, PanelLeftOpen, PlayCircle, Volume2 } from "lucide-react";
 
 
@@ -12,6 +14,7 @@ interface Panorama360ViewerProps {
   isOverviewMode: boolean;
   setIsOverviewMode: (val: boolean) => void;
   isNight: boolean;
+  weather: WeatherMode;
 }
 
 // Vị trí ghim 11 tỉnh/thành tĩnh, cân đối trên ảnh Toàn cảnh Miền Trung & Tây Nguyên
@@ -44,6 +47,7 @@ export function Panorama360Viewer({
   isOverviewMode,
   setIsOverviewMode,
   isNight,
+  weather,
 }: Panorama360ViewerProps) {
   const {
     provinces,
@@ -52,11 +56,21 @@ export function Panorama360Viewer({
     discoveredArtifacts,
     openArtifactModal,
     playSoundWithSubtitle,
+    lowSpecMode,
   } = useHeritage();
 
   const [showInfoCard, setShowInfoCard] = useState<boolean>(true);
   const [showExploreTip, setShowExploreTip] = useState<boolean>(false);
+  const [groundOffset, setGroundOffset] = useState<number>(118);
   const slots = showInfoCard ? ARTIFACT_SLOTS_WITH_CARD : ARTIFACT_SLOTS_FULL;
+
+  // Chân người đi qua luôn nằm ngay trên thanh chọn địa phương
+  useEffect(() => {
+    const update = () => setGroundOffset(window.innerWidth < 640 ? 108 : 146);
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
 
 
 
@@ -82,16 +96,26 @@ export function Panorama360Viewer({
           ==================================================================== */}
       <div className="absolute inset-0">
         <img
+          key={currentHeroImage}
           src={currentHeroImage}
           alt={currentCaption}
           decoding="async"
-          className={`w-full h-full object-cover ${
+          className={`scene-fade w-full h-full object-cover ${
             isNight ? "brightness-50" : "brightness-95"
           }`}
           draggable={false}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/75 pointer-events-none" />
       </div>
+
+      {/* 2. HIỆU ỨNG KHÔNG GIAN: nắng, mưa, mây, đom đóm & người đi qua (tự tắt ở chế độ máy yếu) */}
+      <SceneAmbience
+        provinceId={isOverviewMode ? null : activeProvince.id}
+        isNight={isNight}
+        weather={weather}
+        lowSpecMode={lowSpecMode}
+        groundOffset={groundOffset}
+      />
 
       {/* ====================================================================
           3. HỆ THỐNG GHIM TƯƠNG TÁC TĨNH, ĐƠN GIẢN, HIỆN ĐẠI (0% GPU ANIMATION)
@@ -197,7 +221,7 @@ export function Panorama360Viewer({
       {!isOverviewMode && (
         <div className="fixed left-3 top-28 z-30 w-[min(350px,calc(100vw-1.5rem))] sm:left-5 sm:top-28 sm:w-[min(370px,calc(100vw-2.5rem))]">
           {showInfoCard ? (
-            <div className="max-h-[calc(100vh-18rem)] space-y-3 overflow-y-auto rounded-[22px] border border-white/15 bg-[#101923]/90 p-3.5 text-white shadow-[0_18px_55px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:max-h-[calc(100vh-18rem)] sm:space-y-3.5 sm:p-4">
+            <div className="max-h-[calc(100vh-18rem)] space-y-3 overflow-y-auto rounded-[22px] border border-white/15 bg-[#101923]/90 p-3.5 text-white shadow-[0_18px_55px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:max-h-[calc(100vh-20rem)] sm:space-y-3.5 sm:p-4 xl:max-h-[calc(100vh-23rem)]">
               {/* Top Meta & Collapse Button */}
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex max-w-[calc(100%-2.25rem)] items-center gap-1.5 rounded-full border border-amber-200/20 bg-amber-200/[0.08] px-3 py-1.5 text-[9px] font-bold uppercase leading-snug tracking-[0.08em] text-amber-100 sm:text-[10px]">
@@ -299,6 +323,9 @@ export function Panorama360Viewer({
           )}
         </div>
       )}
+
+      {/* 5. GÓC TRẢI NGHIỆM: gõ chiêng, đánh trống, dâng hương (chỉ khi đang xem một địa phương) */}
+      {!isOverviewMode && <RitualCorner />}
 
     </div>
   );

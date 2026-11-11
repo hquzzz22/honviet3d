@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import {
   ActiveTabId,
   ArtifactObject,
@@ -17,6 +18,7 @@ import {
 import { CHARACTERS } from "@/data/characters";
 import { PROVINCES } from "@/data/provinces";
 import { soundSynth } from "@/lib/audio-engine";
+import { ambientMusic } from "@/lib/ambient-music";
 
 interface SubtitleNotification {
   text: string;
@@ -70,6 +72,18 @@ interface HeritageContextType {
   closeArtifactModal: () => void;
   addScore: (pts: number) => void;
   unlockBadge: (badgeId: string) => void;
+  /** Trang chủ đang ở chế độ Toàn cảnh 11 địa phương (true) hay đang xem 1 tỉnh (false) */
+  isOverviewMode: boolean;
+  setIsOverviewMode: (value: boolean) => void;
+  /** Nhạc nền du dương */
+  musicEnabled: boolean;
+  musicPlaying: boolean;
+  toggleMusic: () => void;
+  startMusic: () => void;
+  /** Màn hình giới thiệu dự án */
+  introOpen: boolean;
+  openIntro: () => void;
+  closeIntro: (withMusic: boolean) => void;
 }
 
 const HeritageContext = createContext<HeritageContextType | undefined>(
@@ -77,6 +91,8 @@ const HeritageContext = createContext<HeritageContextType | undefined>(
 );
 
 const SESSION_KEY = "HONVIET3D_SESSION_ID";
+const MUSIC_PREF_KEY = "HONVIET3D_MUSIC";
+const INTRO_SEEN_KEY = "HONVIET3D_INTRO_SEEN";
 
 let fallbackSessionId: string | null = null;
 
@@ -148,6 +164,121 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
 
   const subtitleTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isInitialLoadDone = useRef<boolean>(false);
+
+  const [isOverviewMode, setIsOverviewMode] = useState<boolean>(true);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
+  const [musicPlaying, setMusicPlaying] = useState<boolean>(false);
+  const [introOpen, setIntroOpen] = useState<boolean>(false);
+  const musicEnabledRef = useRef<boolean>(true);
+  const sessionMusicStarted = useRef<boolean>(false);
+
+  const startMusic = () => {
+    if (!musicEnabledRef.current || ambientMusic.playing) return;
+    ambientMusic.start();
+    setMusicPlaying(true);
+  };
+
+  const toggleMusic = () => {
+    const next = !musicEnabledRef.current;
+    musicEnabledRef.current = next;
+    setMusicEnabled(next);
+    try {
+      window.localStorage.setItem(MUSIC_PREF_KEY, next ? "on" : "off");
+    } catch {
+      /* bỏ qua */
+    }
+    if (next) {
+      ambientMusic.start();
+      setMusicPlaying(true);
+    } else {
+      ambientMusic.stop();
+      setMusicPlaying(false);
+    }
+  };
+
+  const openIntro = () => setIntroOpen(true);
+
+  const closeIntro = (withMusic: boolean) => {
+    setIntroOpen(false);
+    try {
+      window.sessionStorage.setItem(INTRO_SEEN_KEY, "1");
+    } catch {
+      /* bỏ qua */
+    }
+    if (withMusic) {
+      if (!musicEnabledRef.current) {
+        musicEnabledRef.current = true;
+        setMusicEnabled(true);
+        try {
+          window.localStorage.setItem(MUSIC_PREF_KEY, "on");
+        } catch {
+          /* bỏ qua */
+        }
+      }
+      ambientMusic.start();
+      setMusicPlaying(true);
+    } else {
+      musicEnabledRef.current = false;
+      setMusicEnabled(false);
+      ambientMusic.stop();
+      setMusicPlaying(false);
+      try {
+        window.localStorage.setItem(MUSIC_PREF_KEY, "off");
+      } catch {
+        /* bỏ qua */
+      }
+    }
+  };
+
+  // 0. Đọc lựa chọn nhạc nền & trạng thái màn giới thiệu của phiên hiện tại
+  useEffect(() => {
+    let musicPref = "on";
+    let introSeen = false;
+    try {
+      musicPref = window.localStorage.getItem(MUSIC_PREF_KEY) || "on";
+      introSeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
+    } catch {
+      /* bỏ qua */
+    }
+    const enabled = musicPref !== "off";
+    musicEnabledRef.current = enabled;
+    setMusicEnabled(enabled);
+
+    const isAdmin = window.location.pathname.startsWith("/admin");
+    const isHome = window.location.pathname === "/";
+    if (!introSeen && isHome) setIntroOpen(true);
+
+    // Nếu không hiện màn giới thiệu (đã xem trong phiên, hoặc vào thẳng trang con),
+    // nhạc nền sẽ bật ở lần chạm đầu tiên của người dùng
+    if ((introSeen || !isHome) && enabled && !isAdmin) {
+      const onFirstGesture = () => {
+        if (musicEnabledRef.current && !ambientMusic.playing) {
+          ambientMusic.start();
+          setMusicPlaying(true);
+        }
+      };
+      window.addEventListener("pointerdown", onFirstGesture, { once: true });
+      return () => window.removeEventListener("pointerdown", onFirstGesture);
+    }
+  }, []);
+
+  // Không phát nhạc nền trong trang Quản trị
+  const pathname = usePathname();
+  useEffect(() => {
+    const isAdmin = pathname?.startsWith("/admin");
+    if (isAdmin && ambientMusic.playing) {
+      ambientMusic.stop();
+      setMusicPlaying(false);
+    } else if (!isAdmin && musicEnabledRef.current && musicPlaying === false && sessionMusicStarted.current) {
+      ambientMusic.start();
+      setMusicPlaying(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  useEffect(() => {
+    if (musicPlaying) sessionMusicStarted.current = true;
+  }, [musicPlaying]);
 
   const refreshFromMongoDB = async () => {
     try {
@@ -274,6 +405,7 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
         setSubtitle((prev) => ({ ...prev, visible: false }));
       }, 5200);
     }
+    if (audioEnabled) ambientMusic.duck(4500);
     soundSynth.play(preset);
   };
 
@@ -298,6 +430,7 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
       provinces.find((p) => p.id === provinceId) || provinces[0];
     if (jumpToExplorer) {
       setActiveTab("explorer");
+      setIsOverviewMode(false);
       playSoundWithSubtitle(
         prov.objects[0]?.soundPreset || "gong-xodang",
         `Đang bước vào ${prov.spaceTitle} (${prov.name})`,
@@ -400,6 +533,15 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
         closeArtifactModal,
         addScore,
         unlockBadge,
+        isOverviewMode,
+        setIsOverviewMode,
+        musicEnabled,
+        musicPlaying,
+        toggleMusic,
+        startMusic,
+        introOpen,
+        openIntro,
+        closeIntro,
       }}
     >
       <div

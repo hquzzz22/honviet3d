@@ -5,7 +5,8 @@ import { useHeritage } from "@/context/HeritageContext";
 import { SIX_VALUE_GROUPS } from "@/data/characters";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import { getArtifactPhoto } from "@/lib/landmark-images";
-import { getHeritageVideoSource, SAMPLE_HERITAGE_VIDEO_URL } from "@/lib/heritage-video";
+import { getHeritageVideoSource } from "@/lib/heritage-video";
+import { ambientMusic } from "@/lib/ambient-music";
 import { Camera, Maximize2, Mic, PlayCircle, Volume2, VolumeX, X } from "lucide-react";
 
 export function ArtifactDetailModal() {
@@ -16,12 +17,21 @@ export function ArtifactDetailModal() {
   const [isZoomOpen, setIsZoomOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    setViewMode(modalArtifact ? "video" : "photo");
+    // Chỉ mở sẵn video khi hiện vật đã có video tư liệu thật; ngược lại hiện ảnh thật
+    setViewMode(modalArtifact?.artifact.videoUrl ? "video" : "photo");
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
   }, [modalArtifact?.artifact.id, modalArtifact?.artifact.videoUrl]);
+
+  // Hạ nhỏ nhạc nền khi đang xem video hoặc nghe thuyết minh
+  const shouldDuck = Boolean(modalArtifact) && (viewMode === "video" || isSpeaking);
+  useEffect(() => {
+    if (!shouldDuck) return;
+    ambientMusic.holdDuck();
+    return () => ambientMusic.releaseDuck();
+  }, [shouldDuck]);
 
   // Hủy đọc giọng nói khi unmount modal
   const handleClose = () => {
@@ -44,9 +54,7 @@ export function ArtifactDetailModal() {
     artifact.imageUrl
   );
   const hasCustomVideo = Boolean(artifact.videoUrl);
-  const videoSource = getHeritageVideoSource(
-    artifact.videoUrl || SAMPLE_HERITAGE_VIDEO_URL
-  );
+  const videoSource = getHeritageVideoSource(artifact.videoUrl);
 
   const toggleSpeechDocent = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -113,10 +121,7 @@ export function ArtifactDetailModal() {
                       </video>
                     )}
                     <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-amber-100/20 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-100">
-                      <PlayCircle className="h-3.5 w-3.5" />{" "}
-                      {hasCustomVideo
-                        ? "Video tư liệu"
-                        : "Video mẫu minh họa · thay sau"}
+                      <PlayCircle className="h-3.5 w-3.5" /> Video tư liệu
                     </span>
                   </div>
                 ) : (
@@ -210,11 +215,6 @@ export function ArtifactDetailModal() {
                   Nguồn xác thực di sản
                 </strong>
                 <p>{artifact.sourceNote}</p>
-                {!hasCustomVideo && (
-                  <p className="rounded-lg border border-amber-200/10 bg-amber-200/[0.04] p-2 text-amber-100/80">
-                    Video hiện tại đang dùng minh họa, bạn có thể thay thế bằng video tư liệu thực tế của hiện vật trong trang Quản trị viên (Admin).
-                  </p>
-                )}
               </div>
             </div>
 

@@ -55,6 +55,19 @@ class HeritageAudioSynthesizer {
       case "craft-bamboo":
         this.playBambooClick(now);
         break;
+      // Âm thanh đơn lẻ cho Góc trải nghiệm (gõ chiêng, đánh trống, thắp nhang, gõ phách)
+      case "gong-strike":
+        this.playGongStrike(now);
+        break;
+      case "drum-hit":
+        this.playDrumHit(now);
+        break;
+      case "temple-bell":
+        this.playTempleBell(now);
+        break;
+      case "clapper-hit":
+        this.playClapperHit(now);
+        break;
       default:
         this.strikeGong(440, now, 1.1);
         break;
@@ -206,6 +219,99 @@ class HeritageAudioSynthesizer {
   private playBronzeBell(now: number) {
     this.strikeGong(523.25, now, 2.2);
     this.strikeGong(659.25, now + 0.45, 2.2);
+  }
+
+  /** Một tiếng chiêng ngân: nhiều bồi âm không hài hòa + rung nhẹ (beating). */
+  private playGongStrike(now: number) {
+    if (!this.ctx) return;
+    const base = 174 + Math.random() * 18;
+    const partials = [
+      { ratio: 1, gain: 0.34, decay: 3.6 },
+      { ratio: 1.006, gain: 0.2, decay: 3.4 },
+      { ratio: 2.02, gain: 0.12, decay: 2.2 },
+      { ratio: 2.76, gain: 0.08, decay: 1.6 },
+      { ratio: 4.1, gain: 0.04, decay: 0.9 },
+    ];
+    partials.forEach((p) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(base * p.ratio * 1.015, now);
+      osc.frequency.exponentialRampToValueAtTime(base * p.ratio, now + 0.12);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(this.volume * p.gain, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + p.decay + 0.05);
+    });
+    // Tiếng dùi chạm mặt chiêng
+    this.noiseBurst(now, 0.05, 1800, this.volume * 0.18);
+  }
+
+  /** Một tiếng trống "tùng" trầm ấm. */
+  private playDrumHit(now: number) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.35);
+    gain.gain.setValueAtTime(this.volume * 0.75, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.72);
+    this.noiseBurst(now, 0.06, 900, this.volume * 0.22);
+  }
+
+  /** Tiếng chuông chùa ngân nhẹ khi dâng hương. */
+  private playTempleBell(now: number) {
+    this.strikeGong(392.0, now, 3.2);
+    this.strikeGong(587.33, now + 0.02, 2.4);
+  }
+
+  /** Tiếng phách tre Bài Chòi "cắc cắc". */
+  private playClapperHit(now: number) {
+    if (!this.ctx) return;
+    [0, 0.13].forEach((offset, i) => {
+      if (!this.ctx) return;
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(i === 0 ? 1250 : 1050, t);
+      gain.gain.setValueAtTime(this.volume * 0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.06);
+    });
+  }
+
+  private noiseBurst(start: number, duration: number, cutoff: number, level: number) {
+    if (!this.ctx) return;
+    const length = Math.floor(this.ctx.sampleRate * duration);
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = cutoff;
+    const gain = this.ctx.createGain();
+    gain.gain.value = level;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(start);
   }
 
   private playBambooClick(now: number) {

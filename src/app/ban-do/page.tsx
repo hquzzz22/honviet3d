@@ -17,6 +17,7 @@ export default function BanDoPage() {
 
       <footer className="border-t border-white/10 bg-slate-950/80 px-4 py-6 text-center text-[11px] leading-relaxed text-slate-400 sm:text-xs">
         HỒN VIỆT 3D – Bản Đồ Hành Trình Di Sản 11 Địa Phương Miền Trung & Tây Nguyên (Mục II & III)
+        <span className="mt-1 block text-slate-500">Dự án KHKT của Huỳnh Ngọc Duy và Phạm Nguyễn Bảo Hân – Trường THPT Kon Tum</span>
       </footer>
 
       <AudioSubtitleToast />

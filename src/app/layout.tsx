@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import { HeritageProvider } from "@/context/HeritageContext";
+import { HeritageChatbot } from "@/components/chatbot/HeritageChatbot";
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
@@ -10,9 +11,9 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "HỒN VIỆT 3D – Hành trình Đánh thức Di sản Văn hóa Việt Nam",
+  title: "HỒN VIỆT 3D – Hành trình khám phá Miền Trung và Tây Nguyên",
   description:
-    "Không gian trải nghiệm tương tác nhằm bảo tồn và phát huy giá trị di sản văn hóa Việt Nam tại 11 địa phương – Dự án Nghiên cứu Khoa học Kỹ thuật (KHKT).",
+    "Hồn Việt 3D – nền tảng trải nghiệm và tương tác số giới thiệu lễ hội, phong tục và di sản văn hóa 11 địa phương miền Trung và Tây Nguyên. Dự án KHKT của Huỳnh Ngọc Duy và Phạm Nguyễn Bảo Hân – Trường THPT Kon Tum.",
 };
 
 export default function RootLayout({
@@ -26,7 +27,10 @@ export default function RootLayout({
       className={beVietnamPro.variable}
     >
       <body className="font-sans antialiased">
-        <HeritageProvider>{children}</HeritageProvider>
+        <HeritageProvider>
+          {children}
+          <HeritageChatbot />
+        </HeritageProvider>
       </body>
     </html>
   );

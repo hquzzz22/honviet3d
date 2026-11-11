@@ -11,6 +11,20 @@ import {
   ViGiamRound,
 } from "@/types/heritage";
 
+const ArtifactInteractionSchema = new Schema(
+  {
+    enabled: { type: Boolean, required: true },
+    shortLabel: { type: String, required: false },
+    actionHint: { type: String, required: false },
+    motion: { type: String, default: "strike" },
+    glyph: { type: String, default: "gong" },
+    customIconUrl: { type: String, required: false },
+    customAudioUrl: { type: String, required: false },
+    interactMessage: { type: String, required: false },
+  },
+  { _id: false }
+);
+
 // 1. Sub-schema cho Hiện vật (ArtifactObject)
 const ArtifactSchema = new Schema<ArtifactObject>(
   {
@@ -31,9 +45,14 @@ const ArtifactSchema = new Schema<ArtifactObject>(
     soundSubtitle: { type: String, required: true },
     sourceNote: { type: String, required: true },
     imageUrl: { type: String, required: false },
+    audioUrl: { type: String, required: false },
     videoUrl: { type: String, required: false },
     videoTitle: { type: String, required: false },
-
+    interaction: {
+      type: ArtifactInteractionSchema,
+      required: false,
+      default: undefined,
+    },
   },
   { _id: false }
 );

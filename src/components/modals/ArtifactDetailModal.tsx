@@ -7,20 +7,30 @@ import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import { getArtifactPhoto } from "@/lib/landmark-images";
 import { getHeritageVideoSource } from "@/lib/heritage-video";
 import { ambientMusic } from "@/lib/ambient-music";
-import { Camera, ChevronDown, ChevronUp, Maximize2, Mic, PlayCircle, Volume2, VolumeX, X } from "lucide-react";
+import { soundSynth } from "@/lib/audio-engine";
+import {
+  resolveArtifactInteraction,
+  resolveInteractionSound,
+} from "@/lib/default-interactions";
+import { InteractiveArtifactVisual } from "@/components/interactive/InteractiveArtifactPad";
+import { Camera, ChevronDown, ChevronUp, Hand, Maximize2, Mic, PlayCircle, Volume2, VolumeX, X } from "lucide-react";
 
 export function ArtifactDetailModal() {
-  const { modalArtifact, closeArtifactModal, playSoundWithSubtitle } =
+  const { modalArtifact, closeArtifactModal, playSoundWithSubtitle, lowSpecMode } =
     useHeritage();
   const [viewMode, setViewMode] = useState<"video" | "photo">("photo");
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isZoomOpen, setIsZoomOpen] = useState<boolean>(false);
   const [showMoreDetails, setShowMoreDetails] = useState<boolean>(false);
+  const [interactHits, setInteractHits] = useState<number>(0);
+  const [interactLit, setInteractLit] = useState<boolean>(false);
 
   useEffect(() => {
     // Chỉ mở sẵn video khi hiện vật đã có video tư liệu thật; ngược lại hiện ảnh thật
     setViewMode(modalArtifact?.artifact.videoUrl ? "video" : "photo");
     setShowMoreDetails(false);
+    setInteractHits(0);
+    setInteractLit(false);
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -40,6 +50,7 @@ export function ArtifactDetailModal() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    soundSynth.stopExternalAudio();
     setIsSpeaking(false);
     setIsZoomOpen(false);
     closeArtifactModal();
@@ -48,6 +59,7 @@ export function ArtifactDetailModal() {
   if (!modalArtifact) return null;
 
   const { artifact, province } = modalArtifact;
+  const activeInteraction = resolveArtifactInteraction(artifact);
   const catGroup = SIX_VALUE_GROUPS.find((g) => g.id === artifact.category);
   const photoUrl = getArtifactPhoto(
     artifact.id,
@@ -200,7 +212,7 @@ export function ArtifactDetailModal() {
                 <button
                   onClick={() =>
                     playSoundWithSubtitle(
-                      artifact.soundPreset,
+                      artifact.audioUrl || artifact.soundPreset,
                       artifact.soundSubtitle,
                       `${province.name} – ${artifact.name}`
                     )
@@ -234,6 +246,55 @@ export function ArtifactDetailModal() {
                   )}
                 </button>
               </div>
+
+              {/* Khung tương tác trực tiếp ngay trong Node (nếu Node có bật Góc trải nghiệm) */}
+              {activeInteraction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const isLight = activeInteraction.motion === "light";
+                    if (isLight && interactLit) return;
+                    setInteractHits((n) => n + 1);
+                    if (isLight) {
+                      setInteractLit(true);
+                      setTimeout(() => setInteractLit(false), 20000);
+                    }
+                    playSoundWithSubtitle(
+                      resolveInteractionSound(artifact, activeInteraction),
+                      activeInteraction.interactMessage?.trim() ||
+                        artifact.soundSubtitle,
+                      `${province.name} – ${activeInteraction.shortLabel || artifact.name}`
+                    );
+                  }}
+                  className="group flex w-full items-center gap-3 rounded-2xl border border-amber-300/30 bg-[#172130] p-2.5 text-left transition hover:border-amber-300/70 hover:bg-[#1c283a]"
+                >
+                  <div className="h-14 w-14 shrink-0 rounded-xl bg-slate-950/70 p-1">
+                    <InteractiveArtifactVisual
+                      glyph={activeInteraction.glyph}
+                      motion={activeInteraction.motion}
+                      hitKey={lowSpecMode ? 0 : interactHits}
+                      lit={interactLit}
+                      customIconUrl={activeInteraction.customIconUrl}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <Hand className="h-3 w-3" /> Trải nghiệm trực tiếp trên Node
+                    </p>
+                    <p className="truncate text-xs font-bold text-white sm:text-sm">
+                      {activeInteraction.shortLabel || artifact.name}
+                    </p>
+                    <p className="truncate text-[11px] text-amber-200/85">
+                      {activeInteraction.motion === "light" && interactLit
+                        ? "Đang thắp sáng…"
+                        : activeInteraction.actionHint || "Chạm vào đây để tương tác"}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-xl bg-amber-400/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 group-hover:bg-amber-400 group-hover:text-slate-950">
+                    Chạm thử
+                  </span>
+                </button>
+              )}
 
               <div className="hidden space-y-1.5 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.045] p-3.5 text-xs text-slate-300 md:block">
                 <strong className="block font-bold text-emerald-200">

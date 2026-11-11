@@ -53,6 +53,43 @@ export type SoundPreset =
   | "fire-crackle"
   | "festive-cheer";
 
+/** Kiểu cử động vật lý khi người dùng chạm vào hiện vật ở Góc trải nghiệm */
+export type InteractionMotion = "strike" | "pluck" | "light" | "shake";
+
+/** Kho biểu tượng SVG động dựng sẵn cho Góc trải nghiệm */
+export type InteractionGlyph =
+  | "gong"
+  | "drum"
+  | "incense"
+  | "clapper"
+  | "zither"
+  | "bell"
+  | "lantern"
+  | "bonfire"
+  | "flute"
+  | "loom"
+  | "cards"
+  | "winejar";
+
+export interface ArtifactInteraction {
+  /** Bật/tắt tương tác của Node này tại Góc Trải Nghiệm & trong cửa sổ chi tiết Node */
+  enabled: boolean;
+  /** Nhãn ngắn hiển thị dưới biểu tượng (mặc định tự rút gọn từ tên Node) */
+  shortLabel?: string;
+  /** Dòng hướng dẫn chạm (vd: "Chạm để gõ chiêng", "Chạm để gảy đàn") */
+  actionHint?: string;
+  /** Hiệu ứng cử động khi chạm */
+  motion: InteractionMotion;
+  /** Mẫu hình SVG dựng sẵn (dùng khi chưa tải ảnh riêng) */
+  glyph: InteractionGlyph;
+  /** Ảnh PNG/WebP/SVG riêng tải lên R2 cho biểu tượng tương tác */
+  customIconUrl?: string;
+  /** Âm thanh riêng (.mp3/.wav/.ogg/.m4a) phát khi chạm (nếu trống sẽ dùng audioUrl hoặc soundPreset của Node) */
+  customAudioUrl?: string;
+  /** Câu thông điệp / lời tưởng niệm hiện lên khi tương tác */
+  interactMessage?: string;
+}
+
 export interface CharacterProfile {
   id: string;
   name: string;
@@ -87,11 +124,15 @@ export interface ArtifactObject {
   soundPreset: SoundPreset;
   soundSubtitle: string;
   sourceNote: string;
-  /** Ảnh chụp thực tế của hiện vật (URL hoặc /uploads/...) */
+  /** Ảnh chụp thực tế của hiện vật (URL R2 hoặc /uploads/...) */
   imageUrl?: string;
-  /** Video giới thiệu: hỗ trợ URL YouTube hoặc file local /videos/*.mp4 */
+  /** File âm thanh tư liệu thực tế (.mp3/.wav/.ogg/.m4a) tải lên R2 */
+  audioUrl?: string;
+  /** Video giới thiệu: hỗ trợ URL YouTube hoặc file R2/MP4 */
   videoUrl?: string;
   videoTitle?: string;
+  /** Cấu hình tương tác cho Node tại Góc Trải Nghiệm & cửa sổ chi tiết */
+  interaction?: ArtifactInteraction;
 }
 
 export interface ProvinceSpace {

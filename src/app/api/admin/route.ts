@@ -10,6 +10,7 @@ import {
   ValueGroupModel,
 } from "@/models/HeritageModels";
 import { PROVINCES } from "@/data/provinces";
+import { withDefaultNodeInteractions } from "@/lib/default-interactions";
 import { CHARACTERS, SIX_VALUE_GROUPS } from "@/data/characters";
 import {
   BADGES,
@@ -255,7 +256,7 @@ export async function POST(req: NextRequest) {
           ValueGroupModel.deleteMany({}),
           QuestBundleModel.deleteMany({}),
         ]);
-        await ProvinceModel.insertMany(PROVINCES);
+        await ProvinceModel.insertMany(withDefaultNodeInteractions(PROVINCES));
         await CharacterModel.insertMany(CHARACTERS);
         await ValueGroupModel.insertMany(SIX_VALUE_GROUPS);
         await QuestBundleModel.create({

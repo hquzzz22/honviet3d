@@ -432,7 +432,7 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
       setActiveTab("explorer");
       setIsOverviewMode(false);
       playSoundWithSubtitle(
-        prov.objects[0]?.soundPreset || "gong-xodang",
+        prov.objects[0]?.audioUrl || prov.objects[0]?.soundPreset || "gong-xodang",
         `Đang bước vào ${prov.spaceTitle} (${prov.name})`,
         prov.name
       );
@@ -485,6 +485,7 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     const next = !audioEnabled;
     setAudioEnabled(next);
     soundSynth.enabled = next;
+    if (!next) soundSynth.stopExternalAudio();
     playSoundWithSubtitle(
       "imperial-bell",
       next

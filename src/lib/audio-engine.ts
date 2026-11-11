@@ -2,8 +2,21 @@ import { SoundPreset } from "@/types/heritage";
 
 class HeritageAudioSynthesizer {
   private ctx: AudioContext | null = null;
+  private activeAudio: HTMLAudioElement | null = null;
   public enabled: boolean = true;
   public volume: number = 0.65;
+
+  public stopExternalAudio() {
+    if (this.activeAudio) {
+      try {
+        this.activeAudio.pause();
+        this.activeAudio.currentTime = 0;
+      } catch {
+        /* bỏ qua */
+      }
+      this.activeAudio = null;
+    }
+  }
 
   private ensureContext() {
     if (typeof window === "undefined") return;
@@ -22,7 +35,29 @@ class HeritageAudioSynthesizer {
   }
 
   public play(preset: SoundPreset | string) {
-    if (!this.enabled || typeof window === "undefined") return;
+    if (!this.enabled || typeof window === "undefined" || !preset) return;
+
+    // Hỗ trợ phát trực tiếp file âm thanh thật tải lên Cloudflare R2 hoặc /uploads/...
+    if (
+      preset.startsWith("http://") ||
+      preset.startsWith("https://") ||
+      preset.startsWith("/")
+    ) {
+      this.stopExternalAudio();
+      try {
+        const audio = new Audio(preset);
+        audio.volume = Math.min(1, this.volume * 1.3);
+        this.activeAudio = audio;
+        audio.addEventListener("ended", () => {
+          if (this.activeAudio === audio) this.activeAudio = null;
+        });
+        audio.play().catch(() => {});
+      } catch {
+        /* bỏ qua */
+      }
+      return;
+    }
+
     this.ensureContext();
     if (!this.ctx) return;
 

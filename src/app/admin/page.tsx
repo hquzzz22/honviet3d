@@ -7,6 +7,8 @@ import {
   ArtifactObject,
   CharacterProfile,
   HeritageCategoryId,
+  InteractionGlyph,
+  InteractionMotion,
   ProvinceSpace,
   QuizQuestion,
   SoundPreset,
@@ -18,27 +20,41 @@ import {
 } from "@/lib/landmark-images";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import {
+  INTERACTION_GLYPH_OPTIONS,
+  INTERACTION_MOTION_OPTIONS,
+  buildDefaultInteractionForArtifact,
+  resolveArtifactInteraction,
+  resolveInteractionSound,
+} from "@/lib/default-interactions";
+import { InteractiveArtifactVisual } from "@/components/interactive/InteractiveArtifactPad";
+import { soundSynth } from "@/lib/audio-engine";
+import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   ClipboardList,
   Database,
   Edit3,
+  Hand,
   HelpCircle,
   KeyRound,
   Layers,
   LayoutDashboard,
   LogOut,
   MapPin,
+  Music,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   Users,
+  Video,
+  Volume2,
   X,
   Image as ImageIcon,
   Play,
@@ -152,7 +168,10 @@ export default function AdminDashboardPage() {
   // Bộ lọc cho tab Hiện vật
   const [filterProvinceId, setFilterProvinceId] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
+  const [filterOnlyInteractive, setFilterOnlyInteractive] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [previewHitKey, setPreviewHitKey] = useState<number>(0);
+  const [previewLit, setPreviewLit] = useState<boolean>(false);
 
   // Modal Chỉnh sửa / Thêm mới Địa phương
   const [editingProvince, setEditingProvince] = useState<ProvinceSpace | null>(
@@ -184,12 +203,13 @@ export default function AdminDashboardPage() {
       formData.append("file", file);
       const res = await fetch("/api/admin/upload", {
         method: "POST",
+        credentials: "include",
         body: formData,
       });
       const data = await res.json();
       if (res.ok && data.ok) {
         onSuccess(data.url);
-        showToast("Tải tệp tư liệu thực tế lên thành công!");
+        showToast(data.message || "Đã tải tệp lên Cloudflare R2 thành công!");
       } else {
         alert(data.error || "Lỗi tải tệp lên");
       }
@@ -279,6 +299,7 @@ export default function AdminDashboardPage() {
     const res = await fetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify({ action, payload }),
     });
     return res.json();
@@ -385,6 +406,8 @@ export default function AdminDashboardPage() {
         ? defaultProvId
         : provinces[0]?.id || "quang-ngai";
 
+    setPreviewHitKey(0);
+    setPreviewLit(false);
     setEditingArtifact({
       provinceId: targetProv,
       isNew: true,
@@ -400,9 +423,16 @@ export default function AdminDashboardPage() {
         culturalMeaning: "",
         festivalRole: "",
         soundPreset: "imperial-bell",
+        audioUrl: "",
         videoUrl: "",
         videoTitle: "",
-
+        interaction: {
+          enabled: false,
+          shortLabel: "",
+          actionHint: "Chạm để trải nghiệm",
+          motion: "strike",
+          glyph: "gong",
+        },
         soundSubtitle: "",
         sourceNote:
           "Mô hình minh họa học tập, biên soạn theo hồ sơ di sản văn hóa địa phương.",
@@ -411,10 +441,23 @@ export default function AdminDashboardPage() {
   };
 
   const openEditArtifact = (provinceId: string, artifact: ArtifactObject) => {
+    const activeInter = resolveArtifactInteraction(artifact);
+    const hydratedInteraction = artifact.interaction
+      ? { ...artifact.interaction }
+      : activeInter
+        ? { ...activeInter, enabled: true }
+        : { ...buildDefaultInteractionForArtifact(artifact), enabled: false };
+
+    setPreviewHitKey(0);
+    setPreviewLit(false);
     setEditingArtifact({
       provinceId,
       isNew: false,
-      artifact: { ...artifact, pos: { ...artifact.pos } },
+      artifact: {
+        ...artifact,
+        pos: { ...artifact.pos },
+        interaction: hydratedInteraction,
+      },
     });
   };
 
@@ -506,6 +549,8 @@ export default function AdminDashboardPage() {
       filterProvinceId === "all" || prov.id === filterProvinceId;
     const matchCat =
       filterCategory === "all" || obj.category === filterCategory;
+    const matchInteractive =
+      !filterOnlyInteractive || Boolean(resolveArtifactInteraction(obj));
     const q = searchQuery.trim().toLowerCase();
     const matchQuery =
       !q ||
@@ -513,7 +558,7 @@ export default function AdminDashboardPage() {
       prov.name.toLowerCase().includes(q) ||
       obj.culturalMeaning.toLowerCase().includes(q) ||
       obj.origin.toLowerCase().includes(q);
-    return matchProv && matchCat && matchQuery;
+    return matchProv && matchCat && matchInteractive && matchQuery;
   });
 
   if (!adminUser) {
@@ -943,6 +988,9 @@ export default function AdminDashboardPage() {
                     const thumb =
                       PROVINCE_LANDMARK_IMAGES[prov.id]?.thumb ||
                       "/images/landmarks/overview.jpg";
+                    const interactiveCount = (prov.objects || []).filter((o) =>
+                      Boolean(resolveArtifactInteraction(o))
+                    ).length;
                     return (
                       <div
                         key={prov.id}
@@ -971,9 +1019,14 @@ export default function AdminDashboardPage() {
                             <p className="text-xs text-slate-400 line-clamp-2">
                               {prov.summary}
                             </p>
-                            <div className="text-[11px] text-emerald-400 font-semibold pt-1">
-                              Đang lưu {prov.objects?.length || 0} hiện vật • ID:{" "}
-                              <code>{prov.id}</code>
+                            <div className="text-[11px] text-emerald-400 font-semibold pt-1 flex flex-wrap items-center gap-2">
+                              <span>
+                                Đang lưu {prov.objects?.length || 0} hiện vật • ID:{" "}
+                                <code>{prov.id}</code>
+                              </span>
+                              <span className="text-[10px] bg-amber-400/15 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">
+                                ✨ {interactiveCount} Góc trải nghiệm
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -988,11 +1041,22 @@ export default function AdminDashboardPage() {
                           <button
                             onClick={() => {
                               setFilterProvinceId(prov.id);
+                              setFilterOnlyInteractive(false);
                               setActiveTab("artifacts");
                             }}
                             className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs"
                           >
                             Hiện vật ({prov.objects?.length || 0})
+                          </button>
+                          <button
+                            onClick={() => {
+                              setFilterProvinceId(prov.id);
+                              setFilterOnlyInteractive(true);
+                              setActiveTab("artifacts");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 font-semibold text-xs flex items-center justify-center gap-1"
+                          >
+                            <Sparkles className="w-3 h-3" /> Trải nghiệm ({interactiveCount})
                           </button>
                           <button
                             onClick={() => handleDeleteProvince(prov)}
@@ -1089,6 +1153,34 @@ export default function AdminDashboardPage() {
                       />
                     </div>
                   </div>
+
+                  <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                    <button
+                      type="button"
+                      onClick={() => setFilterOnlyInteractive((v) => !v)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+                        filterOnlyInteractive
+                          ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                          : "bg-slate-950 text-amber-300 border-amber-400/30 hover:bg-amber-400/10"
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>
+                        Chỉ hiện Node có Góc trải nghiệm (
+                        {
+                          allArtifacts.filter(
+                            ({ prov, obj }) =>
+                              (filterProvinceId === "all" || prov.id === filterProvinceId) &&
+                              Boolean(resolveArtifactInteraction(obj))
+                          ).length
+                        }{" "}
+                        Node)
+                      </span>
+                    </button>
+                    <span className="text-[11px] text-slate-400">
+                      Mỗi Node bật Góc trải nghiệm sẽ tự động hiển thị ở bảng <strong>Góc trải nghiệm</strong> của tỉnh đó và bên trong chi tiết Node.
+                    </span>
+                  </div>
                 </div>
 
                 {/* Artifacts List */}
@@ -1100,10 +1192,18 @@ export default function AdminDashboardPage() {
                       prov.id,
                       obj.imageUrl
                     );
+                    const activeInter = resolveArtifactInteraction(obj);
+                    const hasCustomAudio = Boolean(
+                      obj.audioUrl?.trim() || obj.interaction?.customAudioUrl?.trim()
+                    );
                     return (
                       <div
                         key={obj.id}
-                        className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between"
+                        className={`bg-slate-900 border rounded-2xl overflow-hidden flex flex-col justify-between ${
+                          activeInter
+                            ? "border-amber-400/40"
+                            : "border-slate-800"
+                        }`}
                       >
                         <div>
                           <div className="h-36 bg-slate-950 relative overflow-hidden border-b border-slate-800">
@@ -1120,16 +1220,23 @@ export default function AdminDashboardPage() {
                             <span className="absolute top-2.5 right-2.5 text-[10px] font-semibold bg-slate-900/90 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full">
                               {CATEGORY_LABELS[obj.category] || obj.category}
                             </span>
-                            {obj.imageUrl ? (
-                              <span className="absolute bottom-2.5 right-2.5 text-[9px] font-bold bg-emerald-500/90 text-white px-2 py-0.5 rounded-full shadow">
-                                ✓ Ảnh thực tế
-                              </span>
-                            ) : (
-                              <span className="absolute bottom-2.5 right-2.5 text-[9px] font-medium bg-slate-800/80 text-slate-400 px-2 py-0.5 rounded-full">
-                                Ảnh mặc định
-                              </span>
-                            )}
-                            <div className="absolute bottom-2.5 left-3 flex items-center gap-2">
+                            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1">
+                              {activeInter && (
+                                <span className="text-[9px] font-bold bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full shadow flex items-center gap-0.5">
+                                  <Hand className="w-2.5 h-2.5" /> Trải nghiệm
+                                </span>
+                              )}
+                              {obj.imageUrl ? (
+                                <span className="text-[9px] font-bold bg-emerald-500/90 text-white px-2 py-0.5 rounded-full shadow">
+                                  ✓ Ảnh R2
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-medium bg-slate-800/80 text-slate-400 px-2 py-0.5 rounded-full">
+                                  Ảnh mặc định
+                                </span>
+                              )}
+                            </div>
+                            <div className="absolute bottom-2.5 left-3 right-28 flex items-center gap-2">
                               <div className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
                                 <ModernCategoryIcon
                                   visualType={obj.visualType}
@@ -1144,6 +1251,21 @@ export default function AdminDashboardPage() {
                           </div>
 
                           <div className="p-4 space-y-2 text-xs">
+                            {activeInter && (
+                              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-400/10 border border-amber-400/25 text-[11px] text-amber-200">
+                                <span className="truncate font-semibold">
+                                  ✨ {activeInter.shortLabel} —{" "}
+                                  <span className="text-amber-300/80 font-normal">
+                                    {activeInter.actionHint}
+                                  </span>
+                                </span>
+                                {hasCustomAudio && (
+                                  <span className="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.5 rounded shrink-0">
+                                    MP3 R2
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             <div>
                               <span className="text-slate-400 font-semibold">
                                 Nguồn gốc:{" "}
@@ -1165,7 +1287,14 @@ export default function AdminDashboardPage() {
 
                         <div className="px-4 py-3 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between gap-2">
                           <span className="text-[10px] text-slate-400 truncate">
-                            Âm thanh: <code>{obj.soundPreset}</code>
+                            Âm thanh:{" "}
+                            {hasCustomAudio ? (
+                              <span className="text-emerald-400 font-semibold">
+                                ✓ File R2 thực tế
+                              </span>
+                            ) : (
+                              <code>{obj.soundPreset}</code>
+                            )}
                           </span>
                           <div className="flex items-center gap-2">
                             <button
@@ -2008,19 +2137,24 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* KHU VỰC ẢNH TƯ LIỆU THỰC TẾ CỦA HIỆN VẬT */}
-            <div className="text-xs bg-slate-900/80 p-3 rounded-xl border border-slate-700/80 space-y-2">
+            {/* KHU VỰC ẢNH TƯ LIỆU THỰC TẾ CỦA HIỆN VẬT (CLOUDFLARE R2) */}
+            <div className="text-xs bg-slate-900/80 p-3.5 rounded-xl border border-slate-700/80 space-y-2">
               <label className="font-bold text-amber-300 flex items-center justify-between">
-                <span>Ảnh Tư Liệu Chân Thực Của Hiện Vật (Ảnh bảo tàng / di tích)</span>
+                <span className="flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Ảnh Tư Liệu Chân Thực Của Hiện Vật (Lưu trên Cloudflare R2)
+                </span>
                 {editingArtifact.artifact.imageUrl && (
-                  <span className="text-[10px] text-emerald-400 font-normal">✓ Đang dùng ảnh thực tế</span>
+                  <span className="text-[10px] text-emerald-400 font-normal">
+                    ✓ Đang dùng ảnh thực tế R2
+                  </span>
                 )}
               </label>
-              
+
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Dán link ảnh trực tuyến hoặc bấm Tải ảnh từ máy tính..."
+                  placeholder="Dán link ảnh trực tuyến hoặc bấm Tải ảnh lên R2..."
                   value={editingArtifact.artifact.imageUrl || ""}
                   onChange={(e) =>
                     setEditingArtifact({
@@ -2033,10 +2167,10 @@ export default function AdminDashboardPage() {
                   }
                   className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
                 />
-                
+
                 <label className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1.5 shrink-0 transition">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>{uploadingImage ? "Đang tải..." : "Tải ảnh từ máy"}</span>
+                  <span>{uploadingImage ? "Đang tải..." : "Tải ảnh R2"}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -2044,15 +2178,20 @@ export default function AdminDashboardPage() {
                     disabled={uploadingImage}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
+                      e.target.value = "";
                       if (file) {
                         handleUploadFile(file, (url) => {
-                          setEditingArtifact({
-                            ...editingArtifact,
-                            artifact: {
-                              ...editingArtifact.artifact,
-                              imageUrl: url,
-                            },
-                          });
+                          setEditingArtifact((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  artifact: {
+                                    ...prev.artifact,
+                                    imageUrl: url,
+                                  },
+                                }
+                              : prev
+                          );
                         });
                       }
                     }}
@@ -2069,8 +2208,8 @@ export default function AdminDashboardPage() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-[11px] text-slate-300 line-clamp-1">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-[11px] text-slate-300 truncate">
                       {editingArtifact.artifact.imageUrl}
                     </p>
                     <button
@@ -2093,33 +2232,584 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="font-bold text-slate-300 block mb-1">Video YouTube hoặc file MP4</label>
+            {/* KHU VỰC ÂM THANH TƯ LIỆU THỰC TẾ CỦA NODE (CLOUDFLARE R2) */}
+            <div className="text-xs bg-slate-900/80 p-3.5 rounded-xl border border-slate-700/80 space-y-2">
+              <label className="font-bold text-emerald-300 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Volume2 className="w-3.5 h-3.5" />
+                  Âm Thanh Tư Liệu Thực Tế (.mp3, .wav, .ogg, .m4a – Lưu trên Cloudflare R2)
+                </span>
+                {editingArtifact.artifact.audioUrl && (
+                  <span className="text-[10px] text-emerald-400 font-normal">
+                    ✓ Ưu tiên phát file âm thanh thực tế
+                  </span>
+                )}
+              </label>
+
+              <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="https://youtu.be/... hoặc /videos/gia-lai.mp4"
-                  value={editingArtifact.artifact.videoUrl || ""}
-                  onChange={(e) => setEditingArtifact({
-                    ...editingArtifact,
-                    artifact: { ...editingArtifact.artifact, videoUrl: e.target.value },
-                  })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  placeholder="Để trống nếu dùng Âm thanh tổng hợp ở trên, hoặc tải file MP3/WAV thực tế lên R2..."
+                  value={editingArtifact.artifact.audioUrl || ""}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        audioUrl: e.target.value,
+                      },
+                    })
+                  }
+                  className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
                 />
+
+                <label className="px-3.5 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1.5 shrink-0 transition">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingImage ? "Đang tải..." : "Tải âm thanh R2"}</span>
+                  <input
+                    type="file"
+                    accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac"
+                    className="hidden"
+                    disabled={uploadingImage}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) {
+                        handleUploadFile(file, (url) => {
+                          setEditingArtifact((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  artifact: {
+                                    ...prev.artifact,
+                                    audioUrl: url,
+                                  },
+                                }
+                              : prev
+                          );
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+
+              {editingArtifact.artifact.audioUrl && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <audio
+                    controls
+                    src={editingArtifact.artifact.audioUrl}
+                    className="h-8 max-w-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingArtifact({
+                        ...editingArtifact,
+                        artifact: {
+                          ...editingArtifact.artifact,
+                          audioUrl: "",
+                        },
+                      })
+                    }
+                    className="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-semibold transition"
+                  >
+                    Xóa file âm thanh R2
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* KHU VỰC VIDEO YOUTUBE HOẶC MP4 CLOUDFLARE R2 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-900/80 p-3.5 rounded-xl border border-slate-700/80">
+              <div>
+                <label className="font-bold text-slate-200 flex items-center gap-1.5 mb-1">
+                  <Video className="w-3.5 h-3.5 text-sky-400" />
+                  Video YouTube hoặc tải MP4 lên R2
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="https://youtu.be/... hoặc tải MP4 (≤30MB)"
+                    value={editingArtifact.artifact.videoUrl || ""}
+                    onChange={(e) =>
+                      setEditingArtifact({
+                        ...editingArtifact,
+                        artifact: {
+                          ...editingArtifact.artifact,
+                          videoUrl: e.target.value,
+                        },
+                      })
+                    }
+                    className="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                  <label className="px-2.5 py-2 bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1 shrink-0 transition">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>MP4 R2</span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm"
+                      className="hidden"
+                      disabled={uploadingImage}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          handleUploadFile(file, (url) => {
+                            setEditingArtifact((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    artifact: {
+                                      ...prev.artifact,
+                                      videoUrl: url,
+                                    },
+                                  }
+                                : prev
+                            );
+                          });
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div>
-                <label className="font-bold text-slate-300 block mb-1">Tiêu đề video</label>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Tiêu đề video
+                </label>
                 <input
                   type="text"
                   placeholder={`Video về ${editingArtifact.artifact.name || "di sản"}`}
                   value={editingArtifact.artifact.videoTitle || ""}
-                  onChange={(e) => setEditingArtifact({
-                    ...editingArtifact,
-                    artifact: { ...editingArtifact.artifact, videoTitle: e.target.value },
-                  })}
+                  onChange={(e) =>
+                    setEditingArtifact({
+                      ...editingArtifact,
+                      artifact: {
+                        ...editingArtifact.artifact,
+                        videoTitle: e.target.value,
+                      },
+                    })
+                  }
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
                 />
               </div>
+            </div>
+
+            {/* KHU VỰC CẤU HÌNH GÓC TRẢI NGHIỆM TƯƠNG TÁC CỦA NODE */}
+            <div className="text-xs bg-gradient-to-br from-amber-950/35 via-slate-900/95 to-slate-900 p-4 rounded-2xl border border-amber-400/35 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-amber-300 text-sm flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4" />
+                    Cấu Hình Góc Trải Nghiệm Tương Tác Của Node
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Khi bật, Node này sẽ vừa cho chạm trải nghiệm bên trong chi tiết Node, vừa tự động xuất hiện ở bảng <strong>Góc trải nghiệm</strong> của tỉnh ngoài màn hình 360°.
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-amber-400/40 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingArtifact.artifact.interaction?.enabled)}
+                    onChange={(e) => {
+                      const nextEnabled = e.target.checked;
+                      const current = editingArtifact.artifact.interaction;
+                      const fallback = buildDefaultInteractionForArtifact(
+                        editingArtifact.artifact
+                      );
+                      setEditingArtifact({
+                        ...editingArtifact,
+                        artifact: {
+                          ...editingArtifact.artifact,
+                          interaction: {
+                            enabled: nextEnabled,
+                            shortLabel: current?.shortLabel?.trim()
+                              ? current.shortLabel
+                              : fallback.shortLabel,
+                            actionHint: current?.actionHint?.trim()
+                              ? current.actionHint
+                              : fallback.actionHint,
+                            motion: current?.motion || fallback.motion,
+                            glyph: current?.glyph || fallback.glyph,
+                            customIconUrl: current?.customIconUrl || "",
+                            customAudioUrl: current?.customAudioUrl || "",
+                            interactMessage: current?.interactMessage || "",
+                          },
+                        },
+                      });
+                    }}
+                    className="w-4 h-4 accent-amber-400"
+                  />
+                  <span className="font-bold text-amber-200">
+                    {editingArtifact.artifact.interaction?.enabled
+                      ? "Đang bật trên Góc trải nghiệm"
+                      : "Bật Góc trải nghiệm"}
+                  </span>
+                </label>
+              </div>
+
+              {editingArtifact.artifact.interaction?.enabled && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-amber-400/20">
+                  <div className="md:col-span-2 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="font-bold text-slate-200 block mb-1">
+                          Tên ngắn trên thẻ Góc trải nghiệm
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="VD: Đàn Tranh cung đình"
+                          value={editingArtifact.artifact.interaction.shortLabel}
+                          onChange={(e) =>
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                interaction: {
+                                  ...editingArtifact.artifact.interaction!,
+                                  shortLabel: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-200 block mb-1">
+                          Lời mời thao tác (dòng chữ vàng)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="VD: Chạm để gảy đàn / Chạm để gõ chiêng"
+                          value={editingArtifact.artifact.interaction.actionHint}
+                          onChange={(e) =>
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                interaction: {
+                                  ...editingArtifact.artifact.interaction!,
+                                  actionHint: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="font-bold text-slate-200 block mb-1">
+                          Biểu tượng động có sẵn (12 mẫu SVG)
+                        </label>
+                        <select
+                          value={editingArtifact.artifact.interaction.glyph}
+                          onChange={(e) => {
+                            const nextGlyph = e.target.value as InteractionGlyph;
+                            const glyphMeta = INTERACTION_GLYPH_OPTIONS.find(
+                              (g) => g.value === nextGlyph
+                            );
+                            setPreviewLit(false);
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                interaction: {
+                                  ...editingArtifact.artifact.interaction!,
+                                  glyph: nextGlyph,
+                                  motion:
+                                    glyphMeta?.defaultMotion ||
+                                    editingArtifact.artifact.interaction!.motion,
+                                  actionHint:
+                                    glyphMeta?.defaultHint ||
+                                    editingArtifact.artifact.interaction!.actionHint,
+                                },
+                              },
+                            });
+                          }}
+                          className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                        >
+                          {INTERACTION_GLYPH_OPTIONS.map((g) => (
+                            <option key={g.value} value={g.value}>
+                              {g.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-200 block mb-1">
+                          Hiệu ứng chuyển động khi chạm
+                        </label>
+                        <select
+                          value={editingArtifact.artifact.interaction.motion}
+                          onChange={(e) =>
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                interaction: {
+                                  ...editingArtifact.artifact.interaction!,
+                                  motion: e.target.value as InteractionMotion,
+                                },
+                              },
+                            })
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                        >
+                          {INTERACTION_MOTION_OPTIONS.map((m) => (
+                            <option key={m.value} value={m.value}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Tải ảnh / icon riêng cho nút tương tác */}
+                    <div>
+                      <label className="font-bold text-slate-200 block mb-1">
+                        Icon / Ảnh riêng cho vật phẩm tương tác (Tùy chọn – PNG/SVG trên R2)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Để trống để dùng Biểu tượng SVG động ở trên, hoặc tải PNG/SVG riêng lên R2..."
+                          value={
+                            editingArtifact.artifact.interaction.customIconUrl || ""
+                          }
+                          onChange={(e) =>
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                interaction: {
+                                  ...editingArtifact.artifact.interaction!,
+                                  customIconUrl: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                          className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                        />
+                        <label className="px-3 py-2 bg-amber-400/90 hover:bg-amber-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1 shrink-0 transition">
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Icon R2</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/svg+xml,image/webp,image/*"
+                            className="hidden"
+                            disabled={uploadingImage}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (file) {
+                                handleUploadFile(file, (url) => {
+                                  setEditingArtifact((prev) =>
+                                    prev && prev.artifact.interaction
+                                      ? {
+                                          ...prev,
+                                          artifact: {
+                                            ...prev.artifact,
+                                            interaction: {
+                                              ...prev.artifact.interaction,
+                                              customIconUrl: url,
+                                            },
+                                          },
+                                        }
+                                      : prev
+                                  );
+                                });
+                              }
+                            }}
+                          />
+                        </label>
+                        {editingArtifact.artifact.interaction.customIconUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingArtifact({
+                                ...editingArtifact,
+                                artifact: {
+                                  ...editingArtifact.artifact,
+                                  interaction: {
+                                    ...editingArtifact.artifact.interaction!,
+                                    customIconUrl: "",
+                                  },
+                                },
+                              })
+                            }
+                            className="px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-semibold shrink-0"
+                          >
+                            Dùng SVG mẫu
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Tải âm thanh riêng khi gõ/gảy */}
+                    <div>
+                      <label className="font-bold text-slate-200 block mb-1">
+                        Âm thanh phát ra khi chạm gõ / gảy (Tùy chọn – MP3/WAV trên R2)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Để trống sẽ tự dùng Âm thanh tư liệu của Node hoặc tiếng nhạc cụ mẫu..."
+                          value={
+                            editingArtifact.artifact.interaction.customAudioUrl || ""
+                          }
+                          onChange={(e) =>
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                interaction: {
+                                  ...editingArtifact.artifact.interaction!,
+                                  customAudioUrl: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                          className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                        />
+                        <label className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1 shrink-0 transition">
+                          <Music className="w-3.5 h-3.5" />
+                          <span>Tiếng gõ R2</span>
+                          <input
+                            type="file"
+                            accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac"
+                            className="hidden"
+                            disabled={uploadingImage}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (file) {
+                                handleUploadFile(file, (url) => {
+                                  setEditingArtifact((prev) =>
+                                    prev && prev.artifact.interaction
+                                      ? {
+                                          ...prev,
+                                          artifact: {
+                                            ...prev.artifact,
+                                            interaction: {
+                                              ...prev.artifact.interaction,
+                                              customAudioUrl: url,
+                                            },
+                                          },
+                                        }
+                                      : prev
+                                  );
+                                });
+                              }
+                            }}
+                          />
+                        </label>
+                        {editingArtifact.artifact.interaction.customAudioUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingArtifact({
+                                ...editingArtifact,
+                                artifact: {
+                                  ...editingArtifact.artifact,
+                                  interaction: {
+                                    ...editingArtifact.artifact.interaction!,
+                                    customAudioUrl: "",
+                                  },
+                                },
+                              })
+                            }
+                            className="px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-semibold shrink-0"
+                          >
+                            Xóa
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-200 block mb-1">
+                        Thông điệp ngắn hiện lên sau khi chạm (Tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="VD: Tiếng đàn tranh thánh thót trong dàn Tiểu nhạc cung đình Huế..."
+                        value={
+                          editingArtifact.artifact.interaction.interactMessage || ""
+                        }
+                        onChange={(e) =>
+                          setEditingArtifact({
+                            ...editingArtifact,
+                            artifact: {
+                              ...editingArtifact.artifact,
+                              interaction: {
+                                ...editingArtifact.artifact.interaction!,
+                                interactMessage: e.target.value,
+                              },
+                            },
+                          })
+                        }
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Ô XEM TRƯỚC & CHẠM THỬ TRỰC TIẾP */}
+                  <div className="flex flex-col items-center justify-center bg-slate-950/90 border border-amber-400/25 rounded-2xl p-3.5 text-center">
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-amber-300/90 mb-2">
+                      Xem trước &amp; Chạm thử ngay
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const inter = editingArtifact.artifact.interaction!;
+                        setPreviewHitKey((k) => k + 1);
+                        if (inter.motion === "light") {
+                          setPreviewLit((v) => !v);
+                        }
+                        soundSynth.play(
+                          resolveInteractionSound(editingArtifact.artifact, inter)
+                        );
+                      }}
+                      className="w-full max-w-[180px] rounded-xl border border-amber-400/30 bg-[#121922] hover:border-amber-300 hover:bg-[#182230] active:scale-[0.97] transition p-3 flex flex-col items-center cursor-pointer"
+                    >
+                      <div className="w-20 h-20">
+                        <InteractiveArtifactVisual
+                          glyph={editingArtifact.artifact.interaction.glyph}
+                          motion={editingArtifact.artifact.interaction.motion}
+                          hitKey={previewHitKey}
+                          lit={previewLit}
+                          customIconUrl={
+                            editingArtifact.artifact.interaction.customIconUrl
+                          }
+                        />
+                      </div>
+                      <span className="mt-1.5 text-xs font-bold text-white line-clamp-1">
+                        {editingArtifact.artifact.interaction.shortLabel ||
+                          editingArtifact.artifact.name ||
+                          "Tên vật phẩm"}
+                      </span>
+                      <span className="mt-0.5 text-[10px] font-semibold text-amber-300 line-clamp-1">
+                        {editingArtifact.artifact.interaction.motion === "light" &&
+                        previewLit
+                          ? "Đang thắp sáng ✨"
+                          : editingArtifact.artifact.interaction.actionHint ||
+                            "Chạm để trải nghiệm"}
+                      </span>
+                    </button>
+                    <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                      Bấm vào ô trên để nghe thử âm thanh và xem hiệu ứng rung động thực tế trước khi lưu.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="text-xs">

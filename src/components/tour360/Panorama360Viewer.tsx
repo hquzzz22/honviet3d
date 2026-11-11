@@ -7,6 +7,7 @@ import { OVERVIEW_HERO_IMAGE, PROVINCE_LANDMARK_IMAGES, getProvinceImage } from 
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import { SceneAmbience, type WeatherMode } from "@/components/scene/SceneAmbience";
 import { RitualCorner } from "@/components/interactive/RitualCorner";
+import { resolveArtifactInteraction } from "@/lib/default-interactions";
 import {
   BookOpen,
   Check,
@@ -270,10 +271,17 @@ export function Panorama360Viewer({
                       <span className="hidden sm:inline">{obj.name}</span>
                     </span>
 
-                    <PlayCircle
-                      className="hidden h-3.5 w-3.5 shrink-0 text-amber-200 sm:block"
-                      aria-label="Mở video minh họa hoặc tư liệu"
-                    />
+                    {resolveArtifactInteraction(obj) ? (
+                      <Hand
+                        className="hidden h-3.5 w-3.5 shrink-0 text-amber-300 sm:block"
+                        aria-label="Hiện vật có tương tác trực tiếp"
+                      />
+                    ) : (
+                      <PlayCircle
+                        className="hidden h-3.5 w-3.5 shrink-0 text-amber-200 sm:block"
+                        aria-label="Mở video minh họa hoặc tư liệu"
+                      />
+                    )}
 
                     {isDiscovered && (
                       <Check className="h-3 w-3 shrink-0 stroke-[2.5] text-emerald-400 sm:h-3.5 sm:w-3.5" />

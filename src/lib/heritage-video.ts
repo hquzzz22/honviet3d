@@ -10,7 +10,7 @@ export function getHeritageVideoSource(value?: string): HeritageVideoSource | nu
   if (!value?.trim()) return null;
 
   const input = value.trim();
-  if (input.startsWith("/videos/") && !input.includes("..")) {
+  if ((input.startsWith("/videos/") || input.startsWith("/uploads/")) && !input.includes("..")) {
     return { kind: "file", src: input };
   }
 

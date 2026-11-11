@@ -7,6 +7,10 @@ import {
   ValueGroupModel,
 } from "@/models/HeritageModels";
 import { PROVINCES } from "@/data/provinces";
+import {
+  DEFAULT_NODE_INTERACTIONS,
+  withDefaultNodeInteractions,
+} from "@/lib/default-interactions";
 import { CHARACTERS, SIX_VALUE_GROUPS } from "@/data/characters";
 import {
   BADGES,
@@ -26,7 +30,29 @@ export async function ensureMongoDBSeeded() {
 
   const provinceCount = await ProvinceModel.countDocuments();
   if (provinceCount === 0) {
-    await ProvinceModel.insertMany(PROVINCES);
+    await ProvinceModel.insertMany(withDefaultNodeInteractions(PROVINCES));
+  } else {
+    // Backfill cấu hình Góc trải nghiệm mặc định cho các Node chưa có trường interaction
+    const existingProvs = await ProvinceModel.find({}).lean();
+    for (const prov of existingProvs) {
+      let changed = false;
+      const nextObjects = (prov.objects || []).map((obj) => {
+        if (!obj.interaction && DEFAULT_NODE_INTERACTIONS[obj.id]) {
+          changed = true;
+          return {
+            ...obj,
+            interaction: { ...DEFAULT_NODE_INTERACTIONS[obj.id] },
+          };
+        }
+        return obj;
+      });
+      if (changed) {
+        await ProvinceModel.updateOne(
+          { id: prov.id },
+          { $set: { objects: nextObjects } }
+        );
+      }
+    }
   }
 
   const charCount = await CharacterModel.countDocuments();

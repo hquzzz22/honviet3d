@@ -6,11 +6,18 @@ import {
   ProvinceModel,
   QuestBundleModel,
   SurveyResponseModel,
+  SystemSettingModel,
   UserProgressModel,
   ValueGroupModel,
 } from "@/models/HeritageModels";
 import { PROVINCES } from "@/data/provinces";
 import { withDefaultNodeInteractions } from "@/lib/default-interactions";
+import {
+  askOpenAIChat,
+  invalidateOpenAIConfigCache,
+  maskApiKey,
+  resolveOpenAIConfig,
+} from "@/lib/openai-config";
 import { CHARACTERS, SIX_VALUE_GROUPS } from "@/data/characters";
 import {
   BADGES,
@@ -39,6 +46,7 @@ export async function GET(req: NextRequest) {
       quests,
       surveys,
       userProgress,
+      aiResolved,
     ] = await Promise.all([
       ProvinceModel.find({}, { _id: 0, __v: 0 }).sort({ order: 1 }).lean(),
       CharacterModel.find({}, { _id: 0, __v: 0 }).lean(),
@@ -48,6 +56,7 @@ export async function GET(req: NextRequest) {
       UserProgressModel.find({}, { _id: 0, __v: 0 })
         .sort({ updatedAt: -1 })
         .lean(),
+      resolveOpenAIConfig(),
     ]);
 
     return NextResponse.json({
@@ -59,6 +68,13 @@ export async function GET(req: NextRequest) {
       quests,
       surveys,
       userProgress,
+      aiSettings: {
+        configured: Boolean(aiResolved.apiKey),
+        source: aiResolved.source,
+        maskedKey: maskApiKey(aiResolved.apiKey),
+        model: aiResolved.model,
+        baseUrl: aiResolved.baseUrl,
+      },
     });
   } catch (error: unknown) {
     const message =
@@ -268,6 +284,118 @@ export async function POST(req: NextRequest) {
           sequenceChallenges: SEQUENCE_CHALLENGES,
         });
         return NextResponse.json({ ok: true });
+      }
+
+      // 14. CẬP NHẬT CẤU HÌNH OPENAI CHATGPT CHO CHATBOT
+      case "save_ai_settings": {
+        const { openaiApiKey, openaiModel, openaiBaseUrl, clearKey } =
+          (payload || {}) as {
+            openaiApiKey?: string;
+            openaiModel?: string;
+            openaiBaseUrl?: string;
+            clearKey?: boolean;
+          };
+
+        const existing = await SystemSettingModel.findOne({
+          key: "ai_config",
+        }).lean();
+
+        const nextKey = clearKey
+          ? ""
+          : typeof openaiApiKey === "string" && openaiApiKey.trim().length > 0
+            ? openaiApiKey.trim()
+            : existing?.openaiApiKey || "";
+
+        const nextModel = (openaiModel || existing?.openaiModel || "gpt-4o-mini").trim();
+        const nextBaseUrl = (
+          openaiBaseUrl ||
+          existing?.openaiBaseUrl ||
+          "https://api.openai.com/v1"
+        )
+          .trim()
+          .replace(/\/+$/, "");
+
+        await SystemSettingModel.findOneAndUpdate(
+          { key: "ai_config" },
+          {
+            $set: {
+              key: "ai_config",
+              openaiApiKey: nextKey,
+              openaiModel: nextModel,
+              openaiBaseUrl: nextBaseUrl,
+            },
+          },
+          { upsert: true, new: true }
+        );
+
+        invalidateOpenAIConfigCache();
+        const resolved = await resolveOpenAIConfig();
+
+        return NextResponse.json({
+          ok: true,
+          aiSettings: {
+            configured: Boolean(resolved.apiKey),
+            source: resolved.source,
+            maskedKey: maskApiKey(resolved.apiKey),
+            model: resolved.model,
+            baseUrl: resolved.baseUrl,
+          },
+        });
+      }
+
+      // 15. KIỂM TRA KẾT NỐI OPENAI CHATGPT TRỰC TIẾP TRONG ADMIN
+      case "test_ai_settings": {
+        const { openaiApiKey, openaiModel, openaiBaseUrl } = (payload || {}) as {
+          openaiApiKey?: string;
+          openaiModel?: string;
+          openaiBaseUrl?: string;
+        };
+
+        const resolved = await resolveOpenAIConfig();
+        const testKey =
+          typeof openaiApiKey === "string" && openaiApiKey.trim().length > 0
+            ? openaiApiKey.trim()
+            : resolved.apiKey;
+        const testModel = (openaiModel || resolved.model || "gpt-4o-mini").trim();
+        const testBaseUrl = (
+          openaiBaseUrl ||
+          resolved.baseUrl ||
+          "https://api.openai.com/v1"
+        ).trim();
+
+        if (!testKey) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error:
+                "Chưa có khóa OPENAI_API_KEY. Hãy dán khóa sk-... vào ô trên hoặc trong file .env trước khi kiểm tra.",
+            },
+            { status: 400 }
+          );
+        }
+
+        const result = await askOpenAIChat({
+          apiKey: testKey,
+          model: testModel,
+          baseUrl: testBaseUrl,
+          systemPrompt:
+            "Bạn là Hướng dẫn viên Hồn Việt 3D. Hãy trả lời đúng 1 câu tiếng Việt ngắn gọn xác nhận kết nối OpenAI thành công.",
+          history: [{ role: "user", content: "Kiểm tra kết nối hệ thống." }],
+          maxTokens: 120,
+        });
+
+        if (!result.ok) {
+          return NextResponse.json(
+            { ok: false, error: result.error },
+            { status: 400 }
+          );
+        }
+
+        return NextResponse.json({
+          ok: true,
+          reply: result.reply,
+          model: testModel,
+        });
       }
 
       default:

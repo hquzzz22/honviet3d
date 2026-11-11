@@ -133,6 +133,8 @@ export interface ArtifactObject {
   videoTitle?: string;
   /** Cấu hình tương tác cho Node tại Góc Trải Nghiệm & cửa sổ chi tiết */
   interaction?: ArtifactInteraction;
+  /** Tọa độ ghim tùy chỉnh (x%, y%) do Admin chấm trực tiếp trên ảnh nền địa phương */
+  customPin?: { x: number; y: number };
 }
 
 export interface ProvinceSpace {

@@ -11,6 +11,14 @@ import {
   ViGiamRound,
 } from "@/types/heritage";
 
+const CustomPinSchema = new Schema(
+  {
+    x: { type: Number, required: true },
+    y: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
 const ArtifactInteractionSchema = new Schema(
   {
     enabled: { type: Boolean, required: true },
@@ -50,6 +58,11 @@ const ArtifactSchema = new Schema<ArtifactObject>(
     videoTitle: { type: String, required: false },
     interaction: {
       type: ArtifactInteractionSchema,
+      required: false,
+      default: undefined,
+    },
+    customPin: {
+      type: CustomPinSchema,
       required: false,
       default: undefined,
     },
@@ -244,3 +257,29 @@ const AdminUserSchema = new Schema<AdminUserDoc>(
 export const AdminUserModel: Model<AdminUserDoc> =
   mongoose.models.AdminUser ||
   mongoose.model<AdminUserDoc>("AdminUser", AdminUserSchema, "admin_users");
+
+// 9. Schema Cấu hình Hệ thống & Trí tuệ nhân tạo OpenAI (collection system_settings)
+export interface SystemSettingDoc {
+  key: string;
+  openaiApiKey?: string;
+  openaiModel?: string;
+  openaiBaseUrl?: string;
+}
+
+const SystemSettingSchema = new Schema<SystemSettingDoc>(
+  {
+    key: { type: String, required: true, unique: true, index: true },
+    openaiApiKey: { type: String, required: false },
+    openaiModel: { type: String, default: "gpt-4o-mini" },
+    openaiBaseUrl: { type: String, default: "https://api.openai.com/v1" },
+  },
+  { timestamps: true }
+);
+
+export const SystemSettingModel: Model<SystemSettingDoc> =
+  mongoose.models.SystemSetting ||
+  mongoose.model<SystemSettingDoc>(
+    "SystemSetting",
+    SystemSettingSchema,
+    "system_settings"
+  );

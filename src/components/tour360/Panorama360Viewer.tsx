@@ -58,7 +58,7 @@ const MOBILE_OVERVIEW_PIN_POSITIONS: Record<string, { x: number; y: number }> = 
   "lam-dong": { x: 50, y: 68 },
 };
 
-const ARTIFACT_SLOTS_WITH_CARD = [
+export const ARTIFACT_SLOTS_WITH_CARD = [
   { x: 44, y: 28 },
   { x: 68, y: 26 },
   { x: 56, y: 41 },
@@ -66,6 +66,11 @@ const ARTIFACT_SLOTS_WITH_CARD = [
   { x: 42, y: 56 },
   { x: 65, y: 57 },
   { x: 84, y: 61 },
+  { x: 54, y: 21 },
+  { x: 84, y: 23 },
+  { x: 44, y: 43 },
+  { x: 71, y: 48 },
+  { x: 54, y: 67 },
 ];
 
 const ARTIFACT_SLOTS_FULL = [
@@ -77,6 +82,10 @@ const ARTIFACT_SLOTS_FULL = [
   { x: 26, y: 61 },
   { x: 55, y: 62 },
   { x: 82, y: 60 },
+  { x: 38, y: 22 },
+  { x: 65, y: 22 },
+  { x: 50, y: 40 },
+  { x: 40, y: 68 },
 ];
 
 // Ghim hiện vật bố cục 2 cột so le thoáng đãng trên màn hình dọc di động (< 640px)
@@ -89,6 +98,10 @@ const MOBILE_ARTIFACT_SLOTS = [
   { x: 73, y: 48 },
   { x: 28, y: 57 },
   { x: 72, y: 60 },
+  { x: 28, y: 68 },
+  { x: 72, y: 70 },
+  { x: 50, y: 28 },
+  { x: 50, y: 53 },
 ];
 
 export function Panorama360Viewer({
@@ -229,9 +242,24 @@ export function Panorama360Viewer({
                 </div>
               );
             })
-          : /* CHẾ ĐỘ ĐỊA PHƯƠNG: 6–7 Ghim Hiện vật tĩnh, gọn nhẹ */
+          : /* CHẾ ĐỘ ĐỊA PHƯƠNG: Ghim Hiện vật (ưu tiên tọa độ customPin do Admin chấm trên ảnh) */
             activeProvince.objects.map((obj, idx) => {
-              const slot = slots[idx % slots.length];
+              const baseSlot = slots[idx % slots.length];
+              const wrapCycle = Math.floor(idx / slots.length);
+              const fallbackSlot = {
+                x: Math.min(88, baseSlot.x + wrapCycle * 5),
+                y: Math.min(72, baseSlot.y + wrapCycle * 4),
+              };
+              const slot =
+                !isMobile &&
+                obj.customPin &&
+                typeof obj.customPin.x === "number" &&
+                typeof obj.customPin.y === "number"
+                  ? {
+                      x: Math.min(92, Math.max(8, obj.customPin.x)),
+                      y: Math.min(76, Math.max(15, obj.customPin.y)),
+                    }
+                  : fallbackSlot;
               const isDiscovered = discoveredArtifacts.includes(obj.id);
               const compactName = obj.name.replace(/\s*\([^)]*\)\s*/g, "").trim();
 

@@ -4,17 +4,21 @@ import { ProvinceModel } from "@/models/HeritageModels";
 import { PROVINCES } from "@/data/provinces";
 import type { ProvinceSpace } from "@/types/heritage";
 import { answerLocally, buildSystemPrompt } from "@/lib/chat-knowledge";
+import {
+  askOpenAIChat,
+  type ChatTurnMessage,
+  resolveOpenAIConfig,
+} from "@/lib/openai-config";
 
 /**
- * POST /api/chat – Chatbot Hướng dẫn viên Di sản.
- * - Có GEMINI_API_KEY trong .env  → trả lời bằng Google Gemini.
- * - Chưa có key / Gemini lỗi      → chatbot nội bộ dựa trên dữ liệu website.
+ * POST /api/chat – Chatbot Hướng dẫn viên Di sản Hồn Việt 3D.
+ * - Khi có khóa OpenAI (cấu hình trong /admin hoặc OPENAI_API_KEY trong .env) → trả lời bằng OpenAI ChatGPT.
+ * - Khi chưa điền khóa hoặc OpenAI tạm thời lỗi → tự động chuyển mượt sang kho tri thức nội bộ.
  */
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const MAX_QUESTION_LENGTH = 500;
 const MAX_HISTORY = 10;
-const RATE_LIMIT = 12; // câu hỏi / phút / IP
+const RATE_LIMIT = 14; // câu hỏi / phút / IP
 const RATE_WINDOW_MS = 60_000;
 
 const rateMap = new Map<string, number[]>();
@@ -35,7 +39,9 @@ function isRateLimited(ip: string): boolean {
 let cachedProvinces: { data: ProvinceSpace[]; at: number } | null = null;
 
 async function loadProvinces(): Promise<ProvinceSpace[]> {
-  if (cachedProvinces && Date.now() - cachedProvinces.at < 60_000) return cachedProvinces.data;
+  if (cachedProvinces && Date.now() - cachedProvinces.at < 30_000) {
+    return cachedProvinces.data;
+  }
   try {
     await ensureMongoDBSeeded();
     const data = (await ProvinceModel.find({}, { _id: 0, __v: 0 })
@@ -46,95 +52,85 @@ async function loadProvinces(): Promise<ProvinceSpace[]> {
       return data;
     }
   } catch {
-    /* dùng dữ liệu tĩnh */
+    /* dùng dữ liệu tĩnh dự phòng */
   }
   return PROVINCES;
-}
-
-interface ChatTurn {
-  role: "user" | "assistant";
-  content: string;
-}
-
-async function askGemini(apiKey: string, system: string, history: ChatTurn[]): Promise<string | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
-      {
-        method: "POST",
-        signal: controller.signal,
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: history.map((t) => ({
-            role: t.role === "assistant" ? "model" : "user",
-            parts: [{ text: t.content }],
-          })),
-          generationConfig: { temperature: 0.6, maxOutputTokens: 700 },
-        }),
-      }
-    );
-    if (!res.ok) {
-      console.error("[chat] Gemini lỗi", res.status, (await res.text()).slice(0, 300));
-      return null;
-    }
-    const data = await res.json();
-    const text: string | undefined = data?.candidates?.[0]?.content?.parts
-      ?.map((p: { text?: string }) => p.text || "")
-      .join("")
-      .trim();
-    return text || null;
-  } catch (err) {
-    console.error("[chat] Không gọi được Gemini:", err instanceof Error ? err.message : err);
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 export async function POST(req: NextRequest) {
   try {
     const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+      req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+      req.headers.get("x-real-ip") ||
+      "local";
     if (isRateLimited(ip)) {
       return NextResponse.json(
-        { ok: false, error: "Bạn hỏi hơi nhanh rồi, hãy đợi một chút rồi hỏi tiếp nhé!" },
+        {
+          ok: false,
+          error: "Bạn hỏi hơi nhanh rồi, hãy đợi một chút rồi hỏi tiếp nhé!",
+        },
         { status: 429 }
       );
     }
 
     const body = await req.json().catch(() => ({}));
-    const provinceId = typeof body.provinceId === "string" ? body.provinceId.slice(0, 60) : null;
-    const rawMessages: unknown[] = Array.isArray(body.messages) ? body.messages : [];
+    const provinceId =
+      typeof body.provinceId === "string" ? body.provinceId.slice(0, 60) : null;
+    const rawMessages: unknown[] = Array.isArray(body.messages)
+      ? body.messages
+      : [];
 
-    const history: ChatTurn[] = rawMessages
+    const history: ChatTurnMessage[] = rawMessages
       .filter(
-        (m): m is ChatTurn =>
+        (m): m is ChatTurnMessage =>
           !!m &&
           typeof m === "object" &&
-          ((m as ChatTurn).role === "user" || (m as ChatTurn).role === "assistant") &&
-          typeof (m as ChatTurn).content === "string"
+          ((m as ChatTurnMessage).role === "user" ||
+            (m as ChatTurnMessage).role === "assistant") &&
+          typeof (m as ChatTurnMessage).content === "string"
       )
-      .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_QUESTION_LENGTH * 4) }))
+      .map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, MAX_QUESTION_LENGTH * 4),
+      }))
       .slice(-MAX_HISTORY);
 
-    // Gemini yêu cầu lượt đầu là của người dùng
-    while (history.length > 0 && history[0].role !== "user") history.shift();
+    while (history.length > 0 && history[0].role !== "user") {
+      history.shift();
+    }
 
     const last = history[history.length - 1];
     if (!last || last.role !== "user" || !last.content.trim()) {
-      return NextResponse.json({ ok: false, error: "Bạn chưa nhập câu hỏi." }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "Bạn chưa nhập câu hỏi." },
+        { status: 400 }
+      );
     }
     last.content = last.content.slice(0, MAX_QUESTION_LENGTH);
 
-    const provinces = await loadProvinces();
-    const apiKey = process.env.GEMINI_API_KEY;
+    const [provinces, aiConfig] = await Promise.all([
+      loadProvinces(),
+      resolveOpenAIConfig(),
+    ]);
 
-    if (apiKey) {
-      const reply = await askGemini(apiKey, buildSystemPrompt(provinces, provinceId), history);
-      if (reply) return NextResponse.json({ ok: true, reply, source: "gemini" });
+    if (aiConfig.apiKey) {
+      const result = await askOpenAIChat({
+        apiKey: aiConfig.apiKey,
+        model: aiConfig.model,
+        baseUrl: aiConfig.baseUrl,
+        systemPrompt: buildSystemPrompt(provinces, provinceId),
+        history,
+        maxTokens: 700,
+      });
+
+      if (result.ok) {
+        return NextResponse.json({
+          ok: true,
+          reply: result.reply,
+          source: "openai",
+          model: aiConfig.model,
+        });
+      }
     }
 
     const reply = answerLocally(last.content, provinces, provinceId);
@@ -144,4 +140,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }
-

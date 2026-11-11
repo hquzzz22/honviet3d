@@ -17,7 +17,9 @@ import {
 import {
   PROVINCE_LANDMARK_IMAGES,
   getArtifactPhoto,
+  getProvinceImage,
 } from "@/lib/landmark-images";
+import { ARTIFACT_SLOTS_WITH_CARD } from "@/components/tour360/Panorama360Viewer";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import {
   INTERACTION_GLYPH_OPTIONS,
@@ -31,9 +33,11 @@ import { soundSynth } from "@/lib/audio-engine";
 import {
   ArrowLeft,
   BookOpen,
+  Bot,
   CheckCircle2,
   ClipboardList,
   Database,
+  Download,
   Edit3,
   Hand,
   HelpCircle,
@@ -165,6 +169,32 @@ export default function AdminDashboardPage() {
   const [surveys, setSurveys] = useState<SurveyRecord[]>([]);
   const [userProgress, setUserProgress] = useState<ProgressRecord[]>([]);
 
+  // Cấu hình OpenAI ChatGPT cho Chatbot Hướng dẫn viên
+  const [aiSettings, setAiSettings] = useState<{
+    configured: boolean;
+    source: string;
+    maskedKey: string;
+    model: string;
+    baseUrl: string;
+  }>({
+    configured: false,
+    source: "none",
+    maskedKey: "",
+    model: "gpt-4o-mini",
+    baseUrl: "https://api.openai.com/v1",
+  });
+  const [aiKeyInput, setAiKeyInput] = useState<string>("");
+  const [aiModelInput, setAiModelInput] = useState<string>("gpt-4o-mini");
+  const [aiBaseUrlInput, setAiBaseUrlInput] = useState<string>(
+    "https://api.openai.com/v1"
+  );
+  const [aiTesting, setAiTesting] = useState<boolean>(false);
+  const [aiSaving, setAiSaving] = useState<boolean>(false);
+  const [aiTestResult, setAiTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
   // Bộ lọc cho tab Hiện vật
   const [filterProvinceId, setFilterProvinceId] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
@@ -248,6 +278,13 @@ export default function AdminDashboardPage() {
       setQuizBank(data.quests?.quizBank || []);
       setSurveys(data.surveys || []);
       setUserProgress(data.userProgress || []);
+      if (data.aiSettings) {
+        setAiSettings(data.aiSettings);
+        setAiModelInput(data.aiSettings.model || "gpt-4o-mini");
+        setAiBaseUrlInput(
+          data.aiSettings.baseUrl || "https://api.openai.com/v1"
+        );
+      }
     } catch (e) {
       console.error("Failed to fetch admin data", e);
       if (!adminUser) {
@@ -303,6 +340,197 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({ action, payload }),
     });
     return res.json();
+  };
+
+  // =========================================================================
+  // HANDLERS: OPENAI CHATGPT SETTINGS & CSV/EXCEL EXPORT
+  // =========================================================================
+  const handleSaveAiSettings = async (clearKey = false) => {
+    setAiSaving(true);
+    setAiTestResult(null);
+    try {
+      const result = await postAdminAction("save_ai_settings", {
+        openaiApiKey: clearKey ? "" : aiKeyInput.trim(),
+        openaiModel: aiModelInput.trim() || "gpt-4o-mini",
+        openaiBaseUrl: aiBaseUrlInput.trim() || "https://api.openai.com/v1",
+        clearKey,
+      });
+      if (result.ok && result.aiSettings) {
+        setAiSettings(result.aiSettings);
+        setAiKeyInput("");
+        showToast(
+          clearKey
+            ? "Đã xóa khóa OpenAI lưu trong DB!"
+            : "Đã lưu cấu hình OpenAI ChatGPT thành công!"
+        );
+      } else {
+        alert(result.error || "Lỗi lưu cấu hình OpenAI");
+      }
+    } finally {
+      setAiSaving(false);
+    }
+  };
+
+  const handleTestAiSettings = async () => {
+    setAiTesting(true);
+    setAiTestResult(null);
+    try {
+      const result = await postAdminAction("test_ai_settings", {
+        openaiApiKey: aiKeyInput.trim() || undefined,
+        openaiModel: aiModelInput.trim() || "gpt-4o-mini",
+        openaiBaseUrl: aiBaseUrlInput.trim() || "https://api.openai.com/v1",
+      });
+      if (result.ok) {
+        setAiTestResult({
+          ok: true,
+          message: `Kết nối thành công (${result.model}): "${result.reply}"`,
+        });
+      } else {
+        setAiTestResult({
+          ok: false,
+          message: result.error || "Kiểm tra kết nối thất bại",
+        });
+      }
+    } finally {
+      setAiTesting(false);
+    }
+  };
+
+  const downloadCsvFile = (filename: string, rows: (string | number)[][]) => {
+    const csvLines = rows.map((row) =>
+      row
+        .map((cell) => {
+          const str = String(cell ?? "");
+          return `"${str.replace(/"/g, '""')}"`;
+        })
+        .join(",")
+    );
+    // Thêm UTF-8 BOM (\uFEFF) để Microsoft Excel mở tiếng Việt có dấu chuẩn 100%
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const buildCountDistribution = (values: string[]) => {
+    const counts: Record<string, number> = {};
+    for (const v of values) {
+      const key = (v || "Khác").trim();
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  };
+
+  const handleExportSurveysCsv = () => {
+    const total = surveys.length;
+    const rows: (string | number)[][] = [
+      ["BÁO CÁO THỐNG KÊ KHẢO SÁT THỰC NGHIỆM DỰ ÁN HỒN VIỆT 3D"],
+      ["Thời gian xuất báo cáo", new Date().toLocaleString("vi-VN")],
+      ["Tổng số phiếu khảo sát hợp lệ", total],
+      [],
+      ["I. TỔNG HỢP TỶ LỆ ĐÁNH GIÁ THEO TIÊU CHÍ KHKT"],
+      ["Tiêu chí khảo sát", "Mức đánh giá", "Số lượng phiếu", "Tỷ lệ (%)"],
+    ];
+
+    const appendMetricSummary = (title: string, list: string[]) => {
+      const dist = buildCountDistribution(list);
+      dist.forEach(([label, count], idx) => {
+        const pct = total > 0 ? ((count / total) * 100).toFixed(1) + "%" : "0%";
+        rows.push([idx === 0 ? title : "", label, count, pct]);
+      });
+    };
+
+    appendMetricSummary(
+      "1. Đối tượng tham gia",
+      surveys.map((s) => s.participantRole)
+    );
+    appendMetricSummary(
+      "2. Mức độ hứng thú",
+      surveys.map((s) => s.interestLevel)
+    );
+    appendMetricSummary(
+      "3. Khả năng ghi nhớ kiến thức",
+      surveys.map((s) => s.retentionLevel)
+    );
+    appendMetricSummary(
+      "4. Tính dễ sử dụng",
+      surveys.map((s) => s.usabilityLevel)
+    );
+
+    rows.push([]);
+    rows.push(["II. DANH SÁCH CHI TIẾT TỪNG PHIẾU KHẢO SÁT"]);
+    rows.push([
+      "STT",
+      "Đối tượng tham gia",
+      "Mức độ hứng thú",
+      "Khả năng ghi nhớ",
+      "Tính dễ sử dụng",
+      "Thời gian gửi",
+    ]);
+
+    surveys.forEach((s, idx) => {
+      rows.push([
+        idx + 1,
+        s.participantRole,
+        s.interestLevel,
+        s.retentionLevel,
+        s.usabilityLevel,
+        s.createdAt ? new Date(s.createdAt).toLocaleString("vi-VN") : "",
+      ]);
+    });
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`khao-sat-khkt-honviet3d-${dateTag}.csv`, rows);
+    showToast("Đã tải xuống tệp Excel (.csv) thống kê khảo sát KHKT!");
+  };
+
+  const handleExportProgressCsv = () => {
+    const provNameMap = Object.fromEntries(provinces.map((p) => [p.id, p.name]));
+    const rows: (string | number)[][] = [
+      ["BÁO CÁO TIẾN TRÌNH HỌC TẬP & TRẢI NGHIỆM HỒN VIỆT 3D"],
+      ["Thời gian xuất báo cáo", new Date().toLocaleString("vi-VN")],
+      ["Tổng số phiên học sinh trải nghiệm", userProgress.length],
+      [],
+      [
+        "STT",
+        "Mã phiên (Session ID)",
+        "Nhân vật đồng hành",
+        "Số tỉnh đã đến",
+        "Danh sách tỉnh đã khám phá",
+        "Số hiện vật mở khóa",
+        "Số huy hiệu đạt được",
+        "Điểm số tích lũy",
+        "Cập nhật lần cuối",
+      ],
+    ];
+
+    userProgress.forEach((u, idx) => {
+      const visitedNames = (u.visitedProvinces || [])
+        .map((id) => provNameMap[id] || id)
+        .join("; ");
+      rows.push([
+        idx + 1,
+        u.sessionId,
+        u.selectedCharacterId,
+        u.visitedProvinces?.length || 0,
+        visitedNames,
+        u.discoveredArtifacts?.length || 0,
+        u.unlockedBadges?.length || 0,
+        u.score || 0,
+        u.updatedAt ? new Date(u.updatedAt).toLocaleString("vi-VN") : "",
+      ]);
+    });
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`tien-trinh-hoc-tap-honviet3d-${dateTag}.csv`, rows);
+    showToast("Đã tải xuống tệp Excel (.csv) tiến trình học tập!");
   };
 
   // =========================================================================
@@ -841,6 +1069,119 @@ export default function AdminDashboardPage() {
                       {surveys.length}
                     </div>
                   </div>
+                </div>
+
+                {/* OpenAI ChatGPT Configuration Card */}
+                <div className="bg-gradient-to-br from-emerald-950/30 via-slate-900 to-slate-900 border border-emerald-500/30 rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                        <Bot className="w-5 h-5 text-emerald-400" />
+                        <span>
+                          Cấu Hình Trí Tuệ Nhân Tạo OpenAI (ChatGPT) Cho Chatbot Hướng Dẫn Viên
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Nhập khóa <code>OPENAI_API_KEY</code> tại đây (hoặc trong file <code>.env</code>) để Chatbot trả lời thông minh mọi câu hỏi mở bằng ChatGPT.
+                      </p>
+                    </div>
+
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                        aiSettings.configured
+                          ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/40"
+                          : "bg-amber-400/15 text-amber-300 border-amber-400/35"
+                      }`}
+                    >
+                      {aiSettings.configured
+                        ? `✓ Đang bật ChatGPT (${aiSettings.model} • ${
+                            aiSettings.source === "database"
+                              ? `DB ${aiSettings.maskedKey}`
+                              : `.env ${aiSettings.maskedKey}`
+                          })`
+                        : "Chưa nhập khóa API (Đang chạy chế độ trả lời nội bộ)"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+                    <div className="md:col-span-6">
+                      <label className="font-bold text-slate-300 block mb-1">
+                        Khóa API OpenAI (`sk-...`)
+                      </label>
+                      <input
+                        type="password"
+                        placeholder={
+                          aiSettings.configured
+                            ? `Đang lưu: ${aiSettings.maskedKey} (Nhập khóa mới nếu muốn thay đổi)`
+                            : "Dán khóa sk-proj-... từ platform.openai.com/api-keys"
+                        }
+                        value={aiKeyInput}
+                        onChange={(e) => setAiKeyInput(e.target.value)}
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                      />
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <label className="font-bold text-slate-300 block mb-1">
+                        Mô hình ChatGPT (Model)
+                      </label>
+                      <select
+                        value={aiModelInput}
+                        onChange={(e) => setAiModelInput(e.target.value)}
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                      >
+                        <option value="gpt-4o-mini">gpt-4o-mini (Khuyên dùng – Nhanh &amp; Tiết kiệm)</option>
+                        <option value="gpt-4.1-mini">gpt-4.1-mini (Thế hệ mới, chuẩn tiếng Việt)</option>
+                        <option value="gpt-4o">gpt-4o (Phân tích sâu cao cấp)</option>
+                        <option value="gpt-4.1">gpt-4.1 (Flagship chuẩn xác cao)</option>
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-3 flex items-end gap-2">
+                      <button
+                        type="button"
+                        disabled={aiSaving}
+                        onClick={() => handleSaveAiSettings(false)}
+                        className="flex-1 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold flex items-center justify-center gap-1.5 transition disabled:opacity-60"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{aiSaving ? "Đang lưu..." : "Lưu OpenAI"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={aiTesting}
+                        onClick={handleTestAiSettings}
+                        className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 font-bold transition disabled:opacity-60"
+                      >
+                        {aiTesting ? "Đang thử..." : "Test AI"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {aiSettings.source === "database" && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveAiSettings(true)}
+                        className="text-[11px] text-rose-300 hover:underline"
+                      >
+                        Xóa khóa OpenAI đang lưu trong MongoDB
+                      </button>
+                    </div>
+                  )}
+
+                  {aiTestResult && (
+                    <div
+                      className={`p-3 rounded-xl text-xs border ${
+                        aiTestResult.ok
+                          ? "bg-emerald-950/60 border-emerald-400/40 text-emerald-200"
+                          : "bg-rose-950/60 border-rose-400/40 text-rose-200"
+                      }`}
+                    >
+                      {aiTestResult.message}
+                    </div>
+                  )}
                 </div>
 
                 {/* Breakdown by 6 Digitized Value Groups */}
@@ -1416,14 +1757,96 @@ export default function AdminDashboardPage() {
                 ============================================================== */}
             {activeTab === "surveys_progress" && (
               <div className="space-y-8">
+                {/* KHKT Summary Analytics */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[
+                    {
+                      title: "Mức độ hứng thú",
+                      items: buildCountDistribution(
+                        surveys.map((s) => s.interestLevel)
+                      ),
+                    },
+                    {
+                      title: "Khả năng ghi nhớ kiến thức",
+                      items: buildCountDistribution(
+                        surveys.map((s) => s.retentionLevel)
+                      ),
+                    },
+                    {
+                      title: "Tính dễ sử dụng",
+                      items: buildCountDistribution(
+                        surveys.map((s) => s.usabilityLevel)
+                      ),
+                    },
+                  ].map((metric) => (
+                    <div
+                      key={metric.title}
+                      className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                          {metric.title}
+                        </h3>
+                        <span className="text-[11px] text-slate-400">
+                          {surveys.length} phiếu
+                        </span>
+                      </div>
+                      {metric.items.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          Chưa có dữ liệu thống kê
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {metric.items.map(([label, count]) => {
+                            const pct =
+                              surveys.length > 0
+                                ? Math.round((count / surveys.length) * 100)
+                                : 0;
+                            return (
+                              <div key={label} className="text-xs space-y-1">
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-200 truncate">
+                                    {label}
+                                  </span>
+                                  <span className="font-bold text-emerald-300 shrink-0">
+                                    {count} ({pct}%)
+                                  </span>
+                                </div>
+                                <div className="h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-amber-400 rounded-full"
+                                    style={{ width: `${Math.max(4, pct)}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
                 {/* Surveys Table */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                  <h2 className="font-display text-2xl font-bold text-white">
-                    Phiếu Khảo Sát Thực Nghiệm Người Dùng KHKT ({surveys.length})
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Dữ liệu thu thập từ phiếu khảo sát Pre-test / Post-test (Mục VIII.4) lưu trong collection <code>survey_responses</code>.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-2xl font-bold text-white">
+                        Phiếu Khảo Sát Thực Nghiệm Người Dùng KHKT ({surveys.length})
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Dữ liệu thu thập từ phiếu khảo sát Pre-test / Post-test (Mục VIII.4) lưu trong collection <code>survey_responses</code>.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleExportSurveysCsv}
+                      className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Xuất Excel (.csv) Khảo Sát KHKT</span>
+                    </button>
+                  </div>
 
                   {surveys.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-400 bg-slate-950 rounded-xl">
@@ -1479,13 +1902,23 @@ export default function AdminDashboardPage() {
 
                 {/* User Progress Table */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                  <h2 className="font-display text-2xl font-bold text-white flex items-center gap-2">
-                    <Users className="w-5 h-5 text-amber-400" />
-                    <span>
-                      Hồ Sơ Tiến Trình Học Tập (`user_progress`:{" "}
-                      {userProgress.length})
-                    </span>
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-display text-2xl font-bold text-white flex items-center gap-2">
+                      <Users className="w-5 h-5 text-amber-400" />
+                      <span>
+                        Hồ Sơ Tiến Trình Học Tập (`user_progress`:{" "}
+                        {userProgress.length})
+                      </span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={handleExportProgressCsv}
+                      className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Xuất Excel (.csv) Tiến Trình Học Sinh</span>
+                    </button>
+                  </div>
 
                   {userProgress.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-400 bg-slate-950 rounded-xl">
@@ -2031,6 +2464,154 @@ export default function AdminDashboardPage() {
                 </select>
               </div>
             </div>
+
+            {/* KHU VỰC CHẤM CHỌN VỊ TRÍ GHIM TRỰC QUAN TRÊN ẢNH NỀN ĐỊA PHƯƠNG */}
+            {(() => {
+              const targetProv = provinces.find(
+                (p) => p.id === editingArtifact.provinceId
+              );
+              const provObjects = targetProv?.objects || [];
+              const existingIdx = provObjects.findIndex(
+                (o) => o.id === editingArtifact.artifact.id
+              );
+              const nodeIdx =
+                existingIdx >= 0 ? existingIdx : provObjects.length;
+              const getAutoSlot = (idx: number) => {
+                const base =
+                  ARTIFACT_SLOTS_WITH_CARD[
+                    idx % ARTIFACT_SLOTS_WITH_CARD.length
+                  ];
+                const wrap = Math.floor(
+                  idx / ARTIFACT_SLOTS_WITH_CARD.length
+                );
+                return {
+                  x: Math.min(88, base.x + wrap * 5),
+                  y: Math.min(72, base.y + wrap * 4),
+                };
+              };
+              const autoPin = getAutoSlot(nodeIdx);
+              const activePin = editingArtifact.artifact.customPin || autoPin;
+              const bgUrl = getProvinceImage(
+                editingArtifact.provinceId,
+                targetProv?.heroImage
+              );
+
+              return (
+                <div className="text-xs bg-slate-900/85 p-3.5 rounded-xl border border-slate-700/80 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5" />
+                        Vị Trí Ghim Node Trên Ảnh Nền {targetProv?.name || "Địa Phương"}
+                      </span>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Bấm chuột trực tiếp lên bức ảnh dưới đây để đặt ghim vào đúng công trình / hiện vật (các chấm mờ là những Node khác trong cùng tỉnh).
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-300 bg-slate-950 border border-slate-700 px-2.5 py-1 rounded-lg">
+                        {editingArtifact.artifact.customPin
+                          ? `Tùy chỉnh: X ${activePin.x}% · Y ${activePin.y}%`
+                          : `Tự động: X ${activePin.x}% · Y ${activePin.y}%`}
+                      </span>
+                      {editingArtifact.artifact.customPin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingArtifact({
+                              ...editingArtifact,
+                              artifact: {
+                                ...editingArtifact.artifact,
+                                customPin: undefined,
+                              },
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold flex items-center gap-1 transition"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Vị trí tự động</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const rawX =
+                        ((e.clientX - rect.left) / rect.width) * 100;
+                      const rawY =
+                        ((e.clientY - rect.top) / rect.height) * 100;
+                      const x = Math.min(
+                        92,
+                        Math.max(8, Math.round(rawX * 10) / 10)
+                      );
+                      const y = Math.min(
+                        76,
+                        Math.max(15, Math.round(rawY * 10) / 10)
+                      );
+                      setEditingArtifact({
+                        ...editingArtifact,
+                        artifact: {
+                          ...editingArtifact.artifact,
+                          customPin: { x, y },
+                        },
+                      });
+                    }}
+                    className="relative h-52 w-full rounded-xl overflow-hidden border border-slate-700 bg-slate-950 cursor-crosshair select-none"
+                  >
+                    <img
+                      src={bgUrl}
+                      alt={targetProv?.name || "Province preview"}
+                      className="h-full w-full object-cover brightness-90 pointer-events-none"
+                      draggable={false}
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/45 via-transparent to-slate-950/65" />
+
+                    {/* Khung tham chiếu vùng thẻ thông tin bên trái trên màn hình máy tính */}
+                    <div className="pointer-events-none absolute left-2.5 top-5 bottom-8 w-[28%] rounded-lg border border-dashed border-white/20 bg-slate-950/35 flex items-center justify-center p-2 text-center">
+                      <span className="text-[9px] text-slate-300/75 leading-snug">
+                        Vùng thẻ thông tin tỉnh (trên máy tính)
+                      </span>
+                    </div>
+
+                    {/* Các ghim khác trong cùng tỉnh (vẽ mờ để tránh đặt trùng) */}
+                    {provObjects.map((sib, sIdx) => {
+                      if (sib.id === editingArtifact.artifact.id) return null;
+                      const sibPin = sib.customPin || getAutoSlot(sIdx);
+                      return (
+                        <div
+                          key={sib.id}
+                          style={{ left: `${sibPin.x}%`, top: `${sibPin.y}%` }}
+                          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center opacity-55"
+                        >
+                          <span className="px-2 py-0.5 rounded-full bg-slate-900/90 border border-white/25 text-[9px] text-slate-300 max-w-[110px] truncate">
+                            {sib.name}
+                          </span>
+                          <span className="w-2 h-2 rounded-full bg-slate-300 border border-slate-900 mt-0.5" />
+                        </div>
+                      );
+                    })}
+
+                    {/* Ghim đang chỉnh sửa (vàng rực nổi bật) */}
+                    <div
+                      style={{
+                        left: `${activePin.x}%`,
+                        top: `${activePin.y}%`,
+                      }}
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10"
+                    >
+                      <span className="px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 font-bold text-[10px] shadow-lg max-w-[160px] truncate border border-white">
+                        📍 {editingArtifact.artifact.name || "Node đang chọn"}
+                      </span>
+                      <span className="w-0.5 h-2 bg-amber-400" />
+                      <span className="w-3 h-3 rounded-full bg-amber-300 border-2 border-white shadow" />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="text-xs">
               <label className="font-bold text-slate-300 block mb-1">

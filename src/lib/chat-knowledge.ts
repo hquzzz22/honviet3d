@@ -1,9 +1,10 @@
 import type { ProvinceSpace } from "@/types/heritage";
+import { resolveArtifactInteraction } from "@/lib/default-interactions";
 
 /**
  * Kiến thức cho chatbot Hướng dẫn viên Di sản.
- * - buildSystemPrompt(): nạp dữ liệu web cho Gemini.
- * - answerLocally(): chatbot nội bộ dự phòng (không cần AI ngoài).
+ * - buildSystemPrompt(): nạp dữ liệu web từ MongoDB cho OpenAI ChatGPT.
+ * - answerLocally(): chatbot nội bộ dự phòng (khi chưa điền khóa API hoặc mất mạng).
  */
 
 export const PROJECT_INTRO =
@@ -25,39 +26,51 @@ function trimText(text: string, max = 420): string {
   return text.length > max ? `${text.slice(0, max).trim()}…` : text;
 }
 
-/* ============================ PROMPT CHO GEMINI ============================ */
+/* ============================ PROMPT CHO OPENAI CHATGPT ============================ */
 export function buildSystemPrompt(provinces: ProvinceSpace[], currentId: string | null): string {
   const current = currentId ? provinces.find((p) => p.id === currentId) : undefined;
 
   const overview = provinces
-    .map(
-      (p) =>
-        `- ${p.order}. ${p.name} (${p.subRegion}): ${p.spaceTitle}. Giá trị trọng tâm: ${p.coreValues.join(", ")}. Hiện vật: ${p.objects
-          .map((o) => o.name)
-          .join(", ")}.`
-    )
+    .map((p) => {
+      const interactiveLabels = (p.objects || [])
+        .map((o) => resolveArtifactInteraction(o))
+        .filter(Boolean)
+        .map((inter) => inter!.shortLabel)
+        .filter(Boolean);
+      const interNote =
+        interactiveLabels.length > 0
+          ? ` | Góc trải nghiệm tương tác: ${interactiveLabels.join(", ")}.`
+          : "";
+      return `- ${p.order}. ${p.name} (${p.subRegion}): ${p.spaceTitle}. Giá trị trọng tâm: ${p.coreValues.join(", ")}. Hiện vật: ${p.objects
+        .map((o) => o.name)
+        .join(", ")}.${interNote}`;
+    })
     .join("\n");
 
   const detail = current
     ? `\n\nNGƯỜI DÙNG ĐANG XEM: ${current.name} – ${current.spaceTitle}\nTóm tắt: ${current.summary}\nCộng đồng: ${current.communityNote}\nKiến trúc: ${current.architectureType}\nGợi ý khám phá: ${current.questHint}\nHiện vật chi tiết:\n${current.objects
-        .map(
-          (o) =>
-            `* ${o.name}: Nguồn gốc: ${trimText(o.origin, 260)} | Lịch sử & công dụng: ${trimText(o.historyAndUse, 260)} | Ý nghĩa: ${trimText(o.culturalMeaning, 260)} | Trong lễ hội: ${trimText(o.festivalRole, 220)} | Nguồn: ${trimText(o.sourceNote, 160)}`
-        )
+        .map((o) => {
+          const inter = resolveArtifactInteraction(o);
+          const interTag = inter
+            ? ` | Trải nghiệm trực tiếp: "${inter.shortLabel}" (${inter.actionHint || "chạm để tương tác"})`
+            : "";
+          return `* ${o.name}: Nguồn gốc: ${trimText(o.origin, 260)} | Lịch sử & công dụng: ${trimText(o.historyAndUse, 260)} | Ý nghĩa: ${trimText(o.culturalMeaning, 260)} | Trong lễ hội: ${trimText(o.festivalRole, 220)} | Nguồn: ${trimText(o.sourceNote, 160)}${interTag}`;
+        })
         .join("\n")}`
     : "\n\nNGƯỜI DÙNG ĐANG XEM: Toàn cảnh 11 địa phương miền Trung & Tây Nguyên.";
 
-  return `Bạn là "Hướng dẫn viên Hồn Việt" – trợ lý ảo thân thiện của website HỒN VIỆT 3D.
+  return `Bạn là "Hướng dẫn viên Hồn Việt" – trợ lý AI thân thiện của website HỒN VIỆT 3D (https://khamphahonviet.com).
 ${PROJECT_INTRO}
 
 QUY TẮC:
-1. Trả lời bằng tiếng Việt, giọng ấm áp như hướng dẫn viên bảo tàng, ngắn gọn (tối đa khoảng 120 từ), dễ hiểu với học sinh.
-2. Ưu tiên dùng DỮ LIỆU WEBSITE bên dưới. Nếu dùng hiểu biết chung, hãy nói thận trọng; không bịa số liệu, năm tháng, tên người.
+1. Trả lời bằng tiếng Việt chuẩn mực, giọng ấm áp như hướng dẫn viên bảo tàng, súc tích (khoảng 90–150 từ), dễ hiểu với học sinh và khách tham quan.
+2. Ưu tiên dùng DỮ LIỆU WEBSITE bên dưới. Nếu so sánh hoặc mở rộng bằng kiến thức văn hóa phổ thông đã kiểm chứng, hãy trình bày chính xác, thận trọng; tuyệt đối không bịa số liệu, năm tháng hay tên nhân vật.
 3. Không tự nhận một nội dung là di sản UNESCO hay di sản quốc gia nếu dữ liệu không nêu rõ.
-4. Tôn trọng tín ngưỡng, nghi lễ thiêng và tên gọi tự nhận của các cộng đồng (Xơ Đăng, Ba Na, Gia Rai, Ê Đê, K'Ho, Mạ, Churu, Chăm...). Không gộp phong tục của các dân tộc khác nhau.
-5. Chỉ trò chuyện về văn hóa, lịch sử, di sản, địa phương và cách dùng website. Câu hỏi lạc đề thì nhẹ nhàng mời người dùng quay lại chủ đề di sản.
-6. Không dùng tiêu đề markdown; có thể dùng **in đậm** và gạch đầu dòng "- " khi liệt kê.
-7. Website có các trang: Trang chủ (toàn cảnh, chọn tỉnh, góc gõ chiêng/đánh trống/dâng hương), Bản đồ hành trình, Bảo tàng hiện vật, Hoạt động & Trò chơi (trắc nghiệm, Bài Chòi, Ví Giặm...).
+4. Tôn trọng tín ngưỡng, nghi lễ thiêng và tên gọi tự nhận của các cộng đồng dân tộc (Xơ Đăng, Ba Na, Gia Rai, Ê Đê, K'Ho, Mạ, Churu, Chăm...). Không gộp lẫn phong tục của các dân tộc khác nhau.
+5. Khi phù hợp, khéo léo gợi ý người dùng bấm vào "Góc trải nghiệm" hoặc các ghim hiện vật trên màn hình để nghe âm thanh thực tế (gõ chiêng, gảy đàn tranh, đánh trống hội, dâng hương, rút thẻ Bài Chòi...).
+6. Chỉ trò chuyện về văn hóa, lịch sử, di sản, địa phương và cách khám phá website. Câu hỏi lạc đề thì nhẹ nhàng mời người dùng quay lại hành trình di sản.
+7. Không dùng tiêu đề markdown (#); có thể dùng **in đậm** và gạch đầu dòng "- " khi liệt kê để dễ đọc.
+8. Website gồm: Trang chủ không gian 360° (chọn 11 tỉnh, Góc trải nghiệm tương tác theo từng tỉnh & từng Node), Bản đồ hành trình, Bảo tàng hiện vật số, Hoạt động & Trò chơi (trắc nghiệm, Bài Chòi, Ví Giặm, sắp xếp quy trình).
 
 DỮ LIỆU WEBSITE – 11 ĐỊA PHƯƠNG:
 ${overview}${detail}`;

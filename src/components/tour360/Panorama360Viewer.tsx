@@ -335,25 +335,40 @@ export function Panorama360Viewer({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setRitualOpen((prev) => {
-                const next = !prev;
-                if (next) setShowInfoCard(false);
-                return next;
-              });
-            }}
-            aria-expanded={ritualOpen}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold shadow-xl backdrop-blur-xl transition ${
-              ritualOpen
-                ? "border-amber-300 bg-amber-300 text-slate-950"
-                : "border-amber-200/30 bg-slate-950/90 text-white"
-            }`}
-          >
-            <Hand className={`h-3.5 w-3.5 ${ritualOpen ? "text-slate-950" : "text-amber-300"}`} />
-            <span>Trải nghiệm</span>
-          </button>
+          {(activeProvince.objects || []).some((o) =>
+            Boolean(resolveArtifactInteraction(o))
+          ) && (
+            <button
+              type="button"
+              onClick={() => {
+                setRitualOpen((prev) => {
+                  const next = !prev;
+                  if (next) setShowInfoCard(false);
+                  return next;
+                });
+              }}
+              aria-expanded={ritualOpen}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold shadow-xl backdrop-blur-xl transition ${
+                ritualOpen
+                  ? "border-amber-300 bg-amber-300 text-slate-950"
+                  : "border-amber-200/30 bg-slate-950/90 text-white"
+              }`}
+            >
+              <Hand className={`h-3.5 w-3.5 ${ritualOpen ? "text-slate-950" : "text-amber-300"}`} />
+              <span>Trải nghiệm</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold ${
+                  ritualOpen ? "bg-slate-950/15 text-slate-950" : "bg-amber-300/15 text-amber-200"
+                }`}
+              >
+                {
+                  (activeProvince.objects || []).filter((o) =>
+                    Boolean(resolveArtifactInteraction(o))
+                  ).length
+                }
+              </span>
+            </button>
+          )}
         </div>
       )}
 

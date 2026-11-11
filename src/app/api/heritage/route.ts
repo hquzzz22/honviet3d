@@ -10,6 +10,8 @@ import {
 } from "@/models/HeritageModels";
 import { ArtifactObject } from "@/types/heritage";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     await ensureMongoDBSeeded();
@@ -35,20 +37,27 @@ export async function GET() {
       0
     );
 
-    return NextResponse.json({
-      ok: true,
-      dbStatus: "connected",
-      stats: {
-        provinceCount: provinces.length,
-        artifactCount,
-        surveyCount,
-        progressCount,
+    return NextResponse.json(
+      {
+        ok: true,
+        dbStatus: "connected",
+        stats: {
+          provinceCount: provinces.length,
+          artifactCount,
+          surveyCount,
+          progressCount,
+        },
+        provinces,
+        characters,
+        valueGroups,
+        quests: questBundle,
       },
-      provinces,
-      characters,
-      valueGroups,
-      quests: questBundle,
-    });
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+      }
+    );
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "Lỗi kết nối MongoDB";

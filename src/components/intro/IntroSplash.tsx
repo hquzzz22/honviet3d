@@ -60,39 +60,26 @@ interface Band {
 }
 
 const BANDS: Band[] = [
-  { key: "rim", r1: 172, r2: 197, count: 8, startDelay: 0.25, step: 0.08, distance: 420, rotSign: 1 },
-  { key: "birds", r1: 122, r2: 168, count: 10, startDelay: 0.95, step: 0.07, distance: 360, rotSign: -1 },
-  { key: "spiral", r1: 86, r2: 118, count: 6, startDelay: 1.65, step: 0.09, distance: 300, rotSign: 1 },
-  { key: "inner", r1: 62, r2: 82, count: 4, startDelay: 2.15, step: 0.1, distance: 240, rotSign: -1 },
+  { key: "rim", r1: 176, r2: 197, count: 8, startDelay: 0.25, step: 0.08, distance: 420, rotSign: 1 },
+  { key: "birds", r1: 116, r2: 172, count: 8, startDelay: 0.95, step: 0.08, distance: 360, rotSign: -1 },
+  { key: "spiral", r1: 84, r2: 112, count: 6, startDelay: 1.65, step: 0.09, distance: 300, rotSign: 1 },
+  { key: "inner", r1: 62, r2: 80, count: 4, startDelay: 2.15, step: 0.1, distance: 240, rotSign: -1 },
 ];
 
 /**
- * Chim Lạc theo phong cách mặt trống đồng Ngọc Lũ:
- * mỏ dài thẳng, mào lông ngả sau, cổ thon, cánh giương cao có vân sọc,
- * đuôi xòe dài và chân duỗi về sau. Vẽ hướng mặt sang phải (trục +x),
- * phía "trên" (–y) quay ra mép trống. Đàn chim bay ngược chiều kim đồng hồ.
+ * Đường nét nguyên bản họa tiết Chim Lạc Đông Sơn (mỏ dài cong có rãnh, mắt tròn,
+ * mào lông rời có khuyên tròn & chùm lông đứng, thân rỗng uốn cong, đôi cánh xẻ nan,
+ * đuôi xòe 4 khe và đôi chân duỗi). Định nghĩa 1 lần trong <defs> và tái sử dụng qua <use>
+ * để hiển thị sắc nét tuyệt đối mà không tốn tài nguyên DOM/GPU.
  */
-function LacBird({ deg, r = 145 }: { deg: number; r?: number }) {
+const LAC_BIRD_PATH =
+  "M49.6 -26.5l 0.4-0.1l 0.1 0.4l-0.7 0.8l-1.8 1.7l-3.9 2.9l-8 5.2l-7.3 4.3l-4.2 2.2l-5.8 3.8l-1.2 1.2l-0.9 1.3l-2.8 6.4l-1.3 1.9l-1.5 1.6l-1.1 1l-2.7 1.7l-4.3 2l-4.1 1.2l-2.8 0.6l-9.4 0.9l-14.4 0l-5-0.4l-7.1-1l-5.5-1.1l-3.9-1.1l-0.4-0.3l-0.1-0.4l 0.3-0.5l 0.2-0.3l 0.5-0.1l 8 2l 0.8-0.2l 0-0.2l-0.7-0.3l-7.5-1.8l-0.5-0.5l 0.4-0.8l 0.7-0.1l 6.7 1.9l 1.2 0.2l 0.3-0.3l-0.6-0.3l-5.5-1.6l-2.1-0.7l-0.1-0.3l 0.3-0.7l 0.7-0.1l 7.4 2.2l 0.4 0l 0.1-0.2l-0.5-0.4l-7.2-2.3l-0.2-0.5l 0.4-0.6l 7.3 2.2l 0.5 0.1l 0.2-0.3l-0.2-0.2l-7.2-2.5l-0.3-0.3l 0.4-0.9l 0.3-0.4l 0.5-0.2l 5.3 1.9l 7.4 2.1l 6.1 1.4l 6.6 1.1l 7.6 0.7l 5.3 0l 4.3-0.4l 3.3-0.7l 2.2-0.7l 1.7-0.8l 2.2-1.3l 1.5-1.5l 1.3-1.7l 0.8-1.7l 0.7-2.3l 0.3-4.6l 0.6-2.4l 0.4-1l 1.7-1.4l 1.4-0.7l 0.8-0.1l 2.1 0l 0.9 0.3l 1.6 0l 7.4-2.5l 5.9-2.5l 4.9-2.5l 6.1-3.5zM28.4 -13.3l 0.4 0l-2.4 1.4l-4.2 2l-0.4-0.1l-0.2-0.3l 0.3-0.6zM11.2 -13.1l 0.5-0.1l 0.3 0.4l-1.4 4.6l-2.4 0.4l-2.8 0.2l-0.1-0.4l 0.7-4.3l 0.4-0.4l 0.6 0.1l 0.3 0.4l-0.3 1.5l 0.2 0.6l 0.2-1.6l 0.3-0.8l 0.4-0.3l 0.4 0l 0.3 0.5l-0.4 2.3l 0.3 0.2l 0.5-2.8l 0.8-0.5l 0.4 0.5l-0.5 2.1l 0.2 0.4zM15.5 -10.7l 1.2 0l 0.7 0.3l 0.7 0.7l 0.6 1l 0 0.8l-0.4 1.2l-0.6 0.6l-0.9 0.6l-0.8 0.1l-1-0.3l-0.8-0.6l-0.4-0.8l-0.1-2.1l 0.6-0.8zM-6.7 -10.5l 0.8-0.1l 0.6 0.4l 2.7 4.3l 0.3 1.5l 0.1 2.1l 0.7 5.9l 0.1 2.8l-0.4 0.5l-0.8-0.1l-0.3-0.4l-0.8-8.5l-0.5-3.4l-2.7-4.6l-0.1-0.2zM-9.3 -10.3l 0.8-0.1l 0.5 0.2l 2.9 4.7l 1.1 10.1l 0.1 2.1l-0.2 0.3l-3 0.4l-3.2 0l-0.4-0.2l 0-0.6l 0.2-0.2l 3.7-0.3l 0.6-0.4l-0.6-0.3l-2.3 0.2l-1.6-0.1l-0.1-0.9l 0.3-0.5l 3.5-0.2l 0.4-0.1l 0.2-0.4l-0.5-0.3l-2.2 0.2l-1.6-0.1l-0.4-0.7l 0.5-0.6l 3.7-0.2l 0.3-0.4l-0.5-0.3l-3.5 0.1l-0.3-0.4l-0.1-0.8l 0.3-0.3l 3.7-0.3l 0.3-0.5l-0.3-0.3l-3.7 0.2l-0.3-0.2l-0.1-0.6l 0.3-0.6l 3.5-0.3l 0.4-0.5l-0.8-0.5l-2.8 0.3l-0.6-0.1l-0.5-1.6l-2.3-3.9l-0.2-0.6l 0.6-0.4l 0.9 0.4l 2.3 4.1l 0.7 0.7l 0.2-0.3l 0-0.4l-2.5-4l 0.3-0.5l 1 0.2l 0.5 0.4l 2.7 4.2l 0.4 0.2l 0.1-0.5l-2.4-4zM15.4 -10l 1.4 0l 0.7 0.4l 0.5 0.7l 0.1 1.1l-0.3 0.6l-1 1l-1.4 0l-0.7-0.6l-0.5-0.7l 0-1.5l 0.5-0.6zM15.8 -9.4l 0.4-0.1l 0.5 0.2l 0.6 0.8l-0.1 1.1l-0.9 0.6l-1.1-0.5l-0.4-1.1l 0.3-0.6zM9.9 -7.5l 0.6 0.1l 0.1 1.7l-0.2 2.8l-0.5 0.6l-10.3 1.2l-0.5-0.2l-0.1-0.5l 0.3-0.2l 1-0.1l 0.3-0.3l-0.3-0.2l-0.6 0l-0.4-0.2l-0.2-0.3l 1.4-0.5l 0.2-0.3l-0.2-0.2l-1 0.1l-0.2-0.3l 0-0.2l 1.3-0.3l 0.3-0.4l-0.1-0.2l-1.3-0.2l-0.1-0.4l 0.3-0.3zM7.4 -6l 1 0l 0.6 0.3l 0.3 0.4l 0.1 0.6l-0.1 0.6l-0.9 1.1l-0.6 0.1l-0.5-0.2l-0.6-0.7l-0.2-0.6l 0-0.9zM4.6 -5.5l 0.3 0.2l 0.1 0.3l-0.1 1.8l-0.2 0.3l-0.3 0l-0.2-0.5l 0-1.6zM2.9 -5.3l 0.3 0.1l-0.1 2.2l-0.3 0.4l-0.4-0.3l 0-1.7l 0.1-0.5zM7.4 -5.3l 1-0.1l 0.4 0.2l 0.2 0.7l-0.6 0.8l-0.9 0l-0.4-0.3l-0.1-0.6zM14 -4.1l 0.4-0.1l 0.4 0.3l-0.7 3.3l-1.1 2.4l-1.7 2.4l-1.9 1.9l-2.2 1.6l-1.8 1l-2.4 1.1l-5 1.4l-5.1 0.8l-11.9 0.3l-7.7-0.3l-0.5-0.2l-0.2-0.4l 0.1-1.2l 0.4-0.7l 1.6 0l 8.4 0.9l 8 0l 5.9-0.5l 3.7-0.9l 3.2-1.1l 3.5-1.9l 3.4-3.1l 1.1-1.4l 1-1.9l 0.8-2zM-36.3 8l 0.5-0.1l 0.4 0.3l-0.3 1.7l-0.5 0.8l-0.5 0.1l-0.3-0.5l 0.1-1.2zM-34.1 8.6l 0.6-0.1l 0.3 0.4l-0.6 1.8l-0.5 0.2l-0.3-0.2l 0-0.7zM-31.9 8.7l 0.5 0l 0.3 0.6l-0.7 1.7l-0.3 0.2l-0.3-0.5l 0.1-1.4zM-29.6 9.3l 0.4-0.1l 0.3 0.4l-0.5 1.5l-0.3 0.2l-0.3-0.3l 0-1zM0.1 13.5l 0.5 0l 0.3 0.6l 1.3 8.3l-0.2 0.9l-1.5 2.8l-0.5 0.4l-0.4 0l-0.5-0.3l-0.2-0.4l 1.2-2.5l 0-1.9l-1.6-7.1l 0.3-0.4zM-4.2 14.2l 1.7-0.1l 0.4 0.4l 1.3 6.3l 0.1 2.3l-0.9 2.1l-0.6 0.5l-0.6-0.2l-0.3-0.3l 0.5-1.2l-0.1-0.5l-0.5 0.3l-0.5 1.1l-0.2 0.1l-0.7-0.4l-0.1-1l-0.3 0.1l-0.6 0.7l-0.4-0.1l-0.2-0.5l 0.2-0.8l 0.4-0.4l 2.5-0.5l 0.4-0.3l 0-0.3l-3.3 0.1l-0.7-0.3l-0.3-0.3l 0.4-0.4l 3-0.3l 0.4-0.6l-0.4-0.2l-4 0.3l-0.4-0.1l-0.4-0.7l 0.1-0.2l 0.8-0.2l 3.7-0.4l 0.3-0.4l-0.1-0.4l-5.3 0.7l-0.8-0.3l-0.3-0.6l 0.2-0.3l 5.5-0.6l 0.4-0.4l-0.1-0.2l-6.3 0.6l-0.6-0.3l-0.5-0.7l 0.1-0.2l 1.2-0.2zM-38 14.8l 1.1-0.1l 7.7 1.9l 6.4 1.2l 0.2-0.2l 0-0.2l-1.6-1.7l 0.2-0.2l 0.7-0.1l 3.7 2.6l 2 0.8l 1-0.1l 0.8-0.4l 1.8-1.8l 1-0.8l 0.4 0.2l 0.3 0.5l-1.4 1.6l-2.1 1.9l-1.3 0.6l-12.4-2.8l-7.8-2.2l-0.7-0.4zM-11.8 17.6l 0.6 0.1l 0.2 0.3l 0 0.4l-2.3 2.8l-1.3 1.1l-1.8 0.6l-1 0l-11.4-1.7l-8-1.4l-2.3-0.5l-0.4-0.3l 0.3-0.5l 0.5 0l 7.2 1.1l-0.1-0.4l-1.1-0.6l-0.1-0.4l 0.4-0.1l 6.1 2l 2.5 0.6l 6.9 0.9l 1.3-0.4l 0.8-0.5z";
+
+function LacBird({ deg, r = 144 }: { deg: number; r?: number }) {
   const p = polar(r, deg);
-  const ink = "#4a2e0b";
   return (
-    <g transform={`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${deg.toFixed(2)}) scale(-1.08 1.08)`}>
-      {/* Đuôi xòe nhiều lông */}
-      <path d="M-15 1 L-33 -6 L-29 -1.5 L-35 1.5 L-29 4 L-32 9 Z" fill="#fbe7b0" />
-      {/* Chân duỗi về sau */}
-      <path d="M-4 3 L-19 11 M-1 3 L-16 13.5" stroke="#fbe7b0" strokeWidth="1.3" strokeLinecap="round" />
-      {/* Thân thon dài */}
-      <path d="M10 -3 Q2 -6.5 -8 -3.5 Q-14 -1.5 -16 1 Q-6 5.5 3 3.5 Q9 1.5 10 -3 Z" fill="#fbe7b0" />
-      {/* Cánh vuốt cong về sau như đang bay, có vân lông */}
-      <path d="M5 -4 C2 -14 -6 -22 -15 -23.5 C-12.5 -17 -11.5 -10.5 -9 -4 Z" fill="#fbe7b0" />
-      <path d="M2.5 -5.5 L-6 -19 M-1 -5 L-10 -20.5 M-4.5 -4.8 L-12.5 -18" stroke={ink} strokeWidth="0.85" opacity="0.7" />
-      {/* Cổ dài cong, đầu và mào lông ngả sau */}
-      <path d="M8.5 -3 Q15 -5 17 -12" stroke="#fbe7b0" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-      <circle cx="18" cy="-14" r="2.9" fill="#fbe7b0" />
-      <path d="M16.5 -16 L9 -21 M17.5 -16.6 L12 -23.5" stroke="#fbe7b0" strokeWidth="1.1" strokeLinecap="round" />
-      {/* Mỏ dài thẳng */}
-      <path d="M20.4 -15.2 L38 -12.6 L20.4 -12.6 Z" fill="#fbe7b0" />
-      <circle cx="18.6" cy="-14.4" r="0.85" fill={ink} />
+    <g transform={`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${deg.toFixed(2)}) scale(-0.84 0.84) rotate(23) translate(0 1)`}>
+      <use href="#lac-bird-glyph" />
     </g>
   );
 }
@@ -119,23 +106,23 @@ function DrumPieces({ animate }: { animate: boolean }) {
 
             {/* Hoa văn riêng trên từng mảnh */}
             {band.key === "rim" &&
-              Array.from({ length: 7 }, (_, k) => {
-                const d = a0 + ((k + 0.5) * (a1 - a0)) / 7;
-                const p0 = polar(176, d);
-                const p1 = polar(193, d);
-                return <line key={k} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#f6d586" strokeWidth="1.4" opacity="0.75" />;
+              Array.from({ length: 9 }, (_, k) => {
+                const d = a0 + ((k + 0.5) * (a1 - a0)) / 9;
+                const p0 = polar(179.5, d);
+                const p1 = polar(193.5, d);
+                return <line key={k} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#f6d586" strokeWidth="1.35" opacity="0.78" />;
               })}
-            {band.key === "birds" && <LacBird deg={mid} r={143} />}
+            {band.key === "birds" && <LacBird deg={mid} r={144} />}
             {band.key === "spiral" &&
               (() => {
                 // Vòng tròn đồng tâm nối với nhau bằng tiếp tuyến – hoa văn đặc trưng Đông Sơn
                 const n = 4;
                 const angles = Array.from({ length: n }, (_, k) => a0 + ((k + 0.5) * (a1 - a0)) / n);
-                const pts = angles.map((d) => polar(102, d));
+                const pts = angles.map((d) => polar(98, d));
                 return (
                   <g>
                     {angles.slice(0, -1).map((d, k) =>
-                      [108.2, 95.8].map((rr) => {
+                      [103.6, 92.4].map((rr) => {
                         const s = polar(rr, d);
                         const e = polar(rr, angles[k + 1]);
                         return <line key={`t${k}-${rr}`} x1={s.x} y1={s.y} x2={e.x} y2={e.y} stroke="#f6d586" strokeWidth="1" opacity="0.75" />;
@@ -143,9 +130,9 @@ function DrumPieces({ animate }: { animate: boolean }) {
                     )}
                     {pts.map((pt, k) => (
                       <g key={k}>
-                        <circle cx={pt.x} cy={pt.y} r="6.2" fill="#7a5216" stroke="#f6d586" strokeWidth="1.2" />
-                        <circle cx={pt.x} cy={pt.y} r="2.6" fill="none" stroke="#f6d586" strokeWidth="1" />
-                        <circle cx={pt.x} cy={pt.y} r="0.9" fill="#f6d586" />
+                        <circle cx={pt.x} cy={pt.y} r="5.6" fill="#7a5216" stroke="#f6d586" strokeWidth="1.15" />
+                        <circle cx={pt.x} cy={pt.y} r="2.3" fill="none" stroke="#f6d586" strokeWidth="0.95" />
+                        <circle cx={pt.x} cy={pt.y} r="0.85" fill="#f6d586" />
                       </g>
                     ))}
                   </g>
@@ -154,8 +141,8 @@ function DrumPieces({ animate }: { animate: boolean }) {
             {band.key === "inner" &&
               Array.from({ length: 9 }, (_, k) => {
                 const d = a0 + ((k + 0.5) * (a1 - a0)) / 9;
-                const p = polar(72, d);
-                return <circle key={k} cx={p.x} cy={p.y} r="2" fill="#f6d586" opacity="0.85" />;
+                const p = polar(71, d);
+                return <circle key={k} cx={p.x} cy={p.y} r="1.9" fill="#f6d586" opacity="0.85" />;
               })}
           </g>
         );
@@ -189,6 +176,7 @@ function DrumPieces({ animate }: { animate: boolean }) {
         <clipPath id="drum-clip">
           <circle cx={C} cy={C} r="197" />
         </clipPath>
+        <path id="lac-bird-glyph" d={LAC_BIRD_PATH} fill="#fbe7b0" fillRule="evenodd" />
       </defs>
 
       {/* Nền mặt trống (hiện mờ dần khi các mảnh khớp xong) */}

@@ -66,16 +66,33 @@ const BANDS: Band[] = [
   { key: "inner", r1: 62, r2: 82, count: 4, startDelay: 2.15, step: 0.1, distance: 240, rotSign: -1 },
 ];
 
-/** Chim Lạc bay (hướng theo chiều kim đồng hồ), vẽ tại góc 0 rồi xoay vào vị trí. */
-function LacBird({ deg }: { deg: number }) {
+/**
+ * Chim Lạc theo phong cách mặt trống đồng Ngọc Lũ:
+ * mỏ dài thẳng, mào lông ngả sau, cổ thon, cánh giương cao có vân sọc,
+ * đuôi xòe dài và chân duỗi về sau. Vẽ hướng mặt sang phải (trục +x),
+ * phía "trên" (–y) quay ra mép trống. Đàn chim bay ngược chiều kim đồng hồ.
+ */
+function LacBird({ deg, r = 145 }: { deg: number; r?: number }) {
+  const p = polar(r, deg);
+  const ink = "#4a2e0b";
   return (
-    <g transform={`rotate(${deg} ${C} ${C})`}>
-      <path
-        d="M186 52 q8 -9 22 -7 l14 -6 l-6 8 q10 1 16 7 q-12 -2 -20 2 l-10 12 l2 -10 q-10 0 -18 -6z"
-        fill="#fbe7b0"
-        fillOpacity="0.92"
-      />
-      <path d="M180 56 l10 -2" stroke="#fbe7b0" strokeWidth="1.6" strokeLinecap="round" />
+    <g transform={`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${deg.toFixed(2)}) scale(-1.08 1.08)`}>
+      {/* Đuôi xòe nhiều lông */}
+      <path d="M-15 1 L-33 -6 L-29 -1.5 L-35 1.5 L-29 4 L-32 9 Z" fill="#fbe7b0" />
+      {/* Chân duỗi về sau */}
+      <path d="M-4 3 L-19 11 M-1 3 L-16 13.5" stroke="#fbe7b0" strokeWidth="1.3" strokeLinecap="round" />
+      {/* Thân thon dài */}
+      <path d="M10 -3 Q2 -6.5 -8 -3.5 Q-14 -1.5 -16 1 Q-6 5.5 3 3.5 Q9 1.5 10 -3 Z" fill="#fbe7b0" />
+      {/* Cánh vuốt cong về sau như đang bay, có vân lông */}
+      <path d="M5 -4 C2 -14 -6 -22 -15 -23.5 C-12.5 -17 -11.5 -10.5 -9 -4 Z" fill="#fbe7b0" />
+      <path d="M2.5 -5.5 L-6 -19 M-1 -5 L-10 -20.5 M-4.5 -4.8 L-12.5 -18" stroke={ink} strokeWidth="0.85" opacity="0.7" />
+      {/* Cổ dài cong, đầu và mào lông ngả sau */}
+      <path d="M8.5 -3 Q15 -5 17 -12" stroke="#fbe7b0" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      <circle cx="18" cy="-14" r="2.9" fill="#fbe7b0" />
+      <path d="M16.5 -16 L9 -21 M17.5 -16.6 L12 -23.5" stroke="#fbe7b0" strokeWidth="1.1" strokeLinecap="round" />
+      {/* Mỏ dài thẳng */}
+      <path d="M20.4 -15.2 L38 -12.6 L20.4 -12.6 Z" fill="#fbe7b0" />
+      <circle cx="18.6" cy="-14.4" r="0.85" fill={ink} />
     </g>
   );
 }
@@ -86,8 +103,8 @@ function DrumPieces({ animate }: { animate: boolean }) {
     BANDS.forEach((band) => {
       const span = 360 / band.count;
       for (let i = 0; i < band.count; i++) {
-        const a0 = i * span + 0.8;
-        const a1 = (i + 1) * span - 0.8;
+        const a0 = i * span + 0.45;
+        const a1 = (i + 1) * span - 0.45;
         const mid = (a0 + a1) / 2;
         const style = flyIn(
           mid,
@@ -108,19 +125,32 @@ function DrumPieces({ animate }: { animate: boolean }) {
                 const p1 = polar(193, d);
                 return <line key={k} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#f6d586" strokeWidth="1.4" opacity="0.75" />;
               })}
-            {band.key === "birds" && <LacBird deg={mid - 3} />}
+            {band.key === "birds" && <LacBird deg={mid} r={143} />}
             {band.key === "spiral" &&
-              Array.from({ length: 4 }, (_, k) => {
-                const d = a0 + ((k + 0.5) * (a1 - a0)) / 4;
-                const p = polar(102, d);
+              (() => {
+                // Vòng tròn đồng tâm nối với nhau bằng tiếp tuyến – hoa văn đặc trưng Đông Sơn
+                const n = 4;
+                const angles = Array.from({ length: n }, (_, k) => a0 + ((k + 0.5) * (a1 - a0)) / n);
+                const pts = angles.map((d) => polar(102, d));
                 return (
-                  <g key={k} transform={`translate(${p.x} ${p.y}) rotate(${d})`}>
-                    <path d="M-7 3 c0 -6 7 -6 7 0 c0 6 7 6 7 0" stroke="#f6d586" strokeWidth="1.6" fill="none" />
-                    <circle cx="-7" cy="3" r="1.4" fill="#f6d586" />
-                    <circle cx="7" cy="0" r="1.4" fill="#f6d586" />
+                  <g>
+                    {angles.slice(0, -1).map((d, k) =>
+                      [108.2, 95.8].map((rr) => {
+                        const s = polar(rr, d);
+                        const e = polar(rr, angles[k + 1]);
+                        return <line key={`t${k}-${rr}`} x1={s.x} y1={s.y} x2={e.x} y2={e.y} stroke="#f6d586" strokeWidth="1" opacity="0.75" />;
+                      })
+                    )}
+                    {pts.map((pt, k) => (
+                      <g key={k}>
+                        <circle cx={pt.x} cy={pt.y} r="6.2" fill="#7a5216" stroke="#f6d586" strokeWidth="1.2" />
+                        <circle cx={pt.x} cy={pt.y} r="2.6" fill="none" stroke="#f6d586" strokeWidth="1" />
+                        <circle cx={pt.x} cy={pt.y} r="0.9" fill="#f6d586" />
+                      </g>
+                    ))}
                   </g>
                 );
-              })}
+              })()}
             {band.key === "inner" &&
               Array.from({ length: 9 }, (_, k) => {
                 const d = a0 + ((k + 0.5) * (a1 - a0)) / 9;
@@ -166,7 +196,7 @@ function DrumPieces({ animate }: { animate: boolean }) {
 
       {pieces}
 
-      {/* 14 cánh sao trung tâm mọc ra từ tâm */}
+      {/* 14 cánh sao trung tâm mọc ra từ tâm, xen giữa là hoa văn lông công */}
       {rays.map((deg, i) => (
         <g key={deg} transform={`rotate(${deg} ${C} ${C})`}>
           <path
@@ -175,6 +205,16 @@ function DrumPieces({ animate }: { animate: boolean }) {
             className={animate ? "drum-ray" : ""}
             style={animate ? { animationDelay: `${2.45 + i * 0.04}s` } : undefined}
           />
+          <g transform={`rotate(${180 / 14} ${C} ${C})`}>
+            <path
+              d={`M${C} ${C - 18} L${C} ${C - 50} M${C} ${C - 30} L${C - 4} ${C - 38} M${C} ${C - 30} L${C + 4} ${C - 38} M${C} ${C - 40} L${C - 3} ${C - 47} M${C} ${C - 40} L${C + 3} ${C - 47}`}
+              stroke="#e0b252"
+              strokeWidth="1"
+              opacity="0.7"
+              className={animate ? "drum-ray" : ""}
+              style={animate ? { animationDelay: `${2.7 + i * 0.04}s` } : undefined}
+            />
+          </g>
         </g>
       ))}
       <circle
@@ -273,9 +313,9 @@ export function IntroSplash() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(7,5,4,0.55)_0%,rgba(7,5,4,0.94)_72%)]" />
       </div>
 
-      {/* Bụi vàng lơ lửng */}
+      {/* Bụi vàng lơ lửng (ít hạt cho nhẹ máy) */}
       <div className="pointer-events-none absolute inset-0">
-        {Array.from({ length: 22 }, (_, i) => (
+        {Array.from({ length: 12 }, (_, i) => (
           <span
             key={i}
             className="intro-mote absolute rounded-full bg-amber-200"
@@ -291,12 +331,11 @@ export function IntroSplash() {
         ))}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 heritage-brocade-strip opacity-90" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 heritage-brocade-strip opacity-90" />
-
       {/* MẶT TRỐNG ĐỒNG */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <div className={`intro-drum-stage ${revealed ? "is-revealed" : ""}`}>
+          {/* Hào quang tĩnh phía sau trống (thay cho bộ lọc phát sáng tốn tài nguyên) */}
+          <div className="drum-halo absolute inset-[-12%] rounded-full" />
           {/* Hào quang & sóng sáng khi ghép xong */}
           {animateDrum && (
             <>

@@ -13,7 +13,6 @@ import {
   MapPin,
   Menu,
   Music2,
-  ShieldCheck,
   Trophy,
   Volume2,
   VolumeX,
@@ -50,12 +49,6 @@ const NAV_PAGES = [
     label: "Giới Thiệu Dự Án Hồn Việt",
     subLabel: "Thông điệp dự án & bảng tổng hợp 11 không gian",
     icon: Landmark,
-  },
-  {
-    href: "/admin",
-    label: "Trang Quản Trị Viên (Admin)",
-    subLabel: "Cập nhật ảnh thật, video và dữ liệu di sản",
-    icon: ShieldCheck,
   },
 ];
 
@@ -145,11 +138,10 @@ export function MainHeader() {
           title="Mở Menu các trang"
           aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
           aria-expanded={menuOpen}
-          className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
-            menuOpen
-              ? "border-amber-400 bg-amber-400 text-slate-950"
-              : "border-slate-700 bg-slate-900 text-white hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950"
-          }`}
+          className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${menuOpen
+            ? "border-amber-400 bg-amber-400 text-slate-950"
+            : "border-slate-700 bg-slate-900 text-white hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950"
+            }`}
         >
           {menuOpen ? (
             <X className="h-5 w-5 stroke-[2.2]" />
@@ -185,11 +177,10 @@ export function MainHeader() {
                 <button
                   type="button"
                   onClick={toggleMusic}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${
-                    musicEnabled
-                      ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
-                      : "border-slate-800 bg-slate-950/60 text-slate-400"
-                  }`}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${musicEnabled
+                    ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
+                    : "border-slate-800 bg-slate-950/60 text-slate-400"
+                    }`}
                 >
                   <Music2 className="h-3.5 w-3.5" />
                   Nhạc: {musicEnabled ? "Bật" : "Tắt"}
@@ -197,11 +188,10 @@ export function MainHeader() {
                 <button
                   type="button"
                   onClick={toggleAudio}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${
-                    audioEnabled
-                      ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
-                      : "border-slate-800 bg-slate-950/60 text-slate-400"
-                  }`}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${audioEnabled
+                    ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
+                    : "border-slate-800 bg-slate-950/60 text-slate-400"
+                    }`}
                 >
                   {audioEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
                   Âm: {audioEnabled ? "Bật" : "Tắt"}
@@ -223,19 +213,17 @@ export function MainHeader() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors sm:py-2.5 ${
-                    isActive
-                      ? "border-amber-400 bg-amber-400/15 text-white"
-                      : "border-transparent bg-slate-800/40 text-slate-200 hover:bg-slate-800"
-                  }`}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors sm:py-2.5 ${isActive
+                    ? "border-amber-400 bg-amber-400/15 text-white"
+                    : "border-transparent bg-slate-800/40 text-slate-200 hover:bg-slate-800"
+                    }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                        isActive
-                          ? "bg-amber-400 text-slate-950"
-                          : "bg-slate-800 text-amber-400"
-                      }`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isActive
+                        ? "bg-amber-400 text-slate-950"
+                        : "bg-slate-800 text-amber-400"
+                        }`}
                     >
                       <Icon className="h-4 w-4" />
                     </div>

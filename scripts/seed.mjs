@@ -70,21 +70,23 @@ async function runSeed() {
   // 1. Quản trị viên (admin_users)
   const adminCol = db.collection("admin_users");
   if (isForce) await adminCol.deleteMany({});
-  const adminExists = await adminCol.findOne({ username: "admin" });
-  if (!adminExists) {
-    const { salt, passwordHash } = hashPassword("honviet3d@2026");
+  const adminUsername = (process.env.ADMIN_USERNAME || "quantri_honviet").trim().toLowerCase();
+  const initialPassword = process.env.ADMIN_INITIAL_PASSWORD;
+  const adminExists = await adminCol.findOne({ username: adminUsername });
+  if (!adminExists && initialPassword && initialPassword.length >= 8) {
+    const { salt, passwordHash } = hashPassword(initialPassword);
     await adminCol.insertOne({
-      username: "admin",
+      username: adminUsername,
       passwordHash,
       salt,
-      fullName: "Ban Quản Trị Hồn Việt 3D (KHKT)",
+      fullName: "Ban Quản Trị Hồn Việt 3D",
       role: "super_admin",
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    console.log("✓ [1/5] Đã tạo tài khoản Admin mặc định: admin / honviet3d@2026");
+    console.log(`✓ [1/5] Đã tạo tài khoản Admin từ biến môi trường: ${adminUsername}`);
   } else {
-    console.log("✓ [1/5] Tài khoản Admin đã tồn tại sẵn trong MongoDB.");
+    console.log("✓ [1/5] Bỏ qua khởi tạo mới tài khoản Admin (đã tồn tại hoặc chưa đặt ADMIN_INITIAL_PASSWORD).");
   }
 
   // 2. Địa phương (provinces)
@@ -151,10 +153,6 @@ async function runSeed() {
 
   console.log("\n==================================================");
   console.log("🎉 KHỞI TẠO CƠ SỞ DỮ LIỆU HOÀN TẤT THÀNH CÔNG!");
-  console.log("👉 Bạn có thể đăng nhập quản trị ngay tại:");
-  console.log("   URL: http://localhost:3000/admin");
-  console.log("   Tài khoản: admin");
-  console.log("   Mật khẩu: honviet3d@2026");
   console.log("==================================================");
 
   await mongoose.disconnect();

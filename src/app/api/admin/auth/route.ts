@@ -9,6 +9,48 @@ import {
 } from "@/lib/admin-auth";
 import { AdminUserModel } from "@/models/HeritageModels";
 
+// Chống dò mật khẩu (brute-force): tối đa 5 lần sai trong 15 phút trên mỗi địa chỉ IP
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILED_ATTEMPTS = 5;
+const failedAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
+
+function isHttpsRequest(req: NextRequest): boolean {
+  return (
+    req.nextUrl.protocol === "https:" ||
+    req.headers.get("x-forwarded-proto") === "https"
+  );
+}
+
+function checkRateLimit(ip: string): { blocked: boolean; retryMinutes: number } {
+  const now = Date.now();
+  const entry = failedAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    if (entry) failedAttempts.delete(ip);
+    return { blocked: false, retryMinutes: 0 };
+  }
+  if (entry.count >= MAX_FAILED_ATTEMPTS) {
+    const retryMinutes = Math.max(1, Math.ceil((entry.resetAt - now) / 60000));
+    return { blocked: true, retryMinutes };
+  }
+  return { blocked: false, retryMinutes: 0 };
+}
+
+function recordFailure(ip: string) {
+  const now = Date.now();
+  const entry = failedAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    failedAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     await ensureDefaultAdminUser();
@@ -19,6 +61,18 @@ export async function GET(req: NextRequest) {
         { status: 401 }
       );
     }
+
+    // Đối chiếu tài khoản còn tồn tại trong MongoDB
+    const exists = await AdminUserModel.exists({ username: admin.username });
+    if (!exists) {
+      const res = NextResponse.json(
+        { ok: false, authenticated: false },
+        { status: 401 }
+      );
+      res.cookies.delete(ADMIN_COOKIE_NAME);
+      return res;
+    }
+
     return NextResponse.json({
       ok: true,
       authenticated: true,
@@ -41,6 +95,18 @@ export async function POST(req: NextRequest) {
     const { action } = body;
 
     if (action === "login") {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit(ip);
+      if (limit.blocked) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: `Nhập sai quá nhiều lần. Vui lòng thử lại sau ${limit.retryMinutes} phút.`,
+          },
+          { status: 429 }
+        );
+      }
+
       const { username, password } = body;
       if (!username || !password) {
         return NextResponse.json(
@@ -57,6 +123,7 @@ export async function POST(req: NextRequest) {
         !userDoc ||
         !verifyPassword(String(password), userDoc.salt, userDoc.passwordHash)
       ) {
+        recordFailure(ip);
         return NextResponse.json(
           {
             ok: false,
@@ -66,6 +133,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      failedAttempts.delete(ip);
       userDoc.lastLoginAt = new Date();
       await userDoc.save();
 
@@ -86,9 +154,10 @@ export async function POST(req: NextRequest) {
 
       res.cookies.set(ADMIN_COOKIE_NAME, token, {
         httpOnly: true,
-        sameSite: "lax",
+        sameSite: "strict",
+        secure: isHttpsRequest(req),
         path: "/",
-        maxAge: 60 * 60 * 24 * 7,
+        maxAge: 60 * 60 * 24,
       });
 
       return res;
@@ -110,9 +179,9 @@ export async function POST(req: NextRequest) {
       }
 
       const { currentPassword, newPassword } = body;
-      if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      if (!currentPassword || !newPassword || String(newPassword).length < 8) {
         return NextResponse.json(
-          { ok: false, error: "Mật khẩu mới phải có ít nhất 6 ký tự" },
+          { ok: false, error: "Mật khẩu mới phải có ít nhất 8 ký tự" },
           { status: 400 }
         );
       }
@@ -139,10 +208,26 @@ export async function POST(req: NextRequest) {
       userDoc.passwordHash = passwordHash;
       await userDoc.save();
 
-      return NextResponse.json({
-        ok: true,
-        message: "Đã đổi mật khẩu Quản trị viên thành công trong MongoDB!",
+      const freshToken = signAdminToken({
+        username: userDoc.username,
+        fullName: userDoc.fullName,
+        role: userDoc.role,
       });
+
+      const res = NextResponse.json({
+        ok: true,
+        message: "Đã đổi mật khẩu Quản trị viên thành công!",
+      });
+
+      res.cookies.set(ADMIN_COOKIE_NAME, freshToken, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: isHttpsRequest(req),
+        path: "/",
+        maxAge: 60 * 60 * 24,
+      });
+
+      return res;
     }
 
     return NextResponse.json(

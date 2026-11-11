@@ -17,7 +17,6 @@ import {
   Menu,
   Moon,
   Music2,
-  ShieldCheck,
   Sparkles,
   Sun,
   Trophy,
@@ -51,7 +50,6 @@ const LINKS = [
   ["/nhiem-vu", "Hoạt động & Trò chơi", Trophy],
   ["/gioi-thieu", "Cổng thông tin di sản", Landmark],
   ["/ho-so-khkt", "Hồ sơ dự án KHKT", BookOpen],
-  ["/admin", "Trang Quản trị (Admin)", ShieldCheck],
 ] as const;
 
 export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNight, weather, setWeather }: Props) {

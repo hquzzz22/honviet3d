@@ -4,8 +4,12 @@ import { connectMongoDB } from "@/lib/mongodb";
 import { AdminUserModel } from "@/models/HeritageModels";
 
 export const ADMIN_COOKIE_NAME = "HONVIET3D_ADMIN_SESSION";
-const SECRET_KEY =
-  process.env.ADMIN_JWT_SECRET || "honviet3d-khkt-secret-key-2026-mongodb";
+
+// Khóa ký phiên: bắt buộc lấy từ biến môi trường trên máy chủ; nếu thiếu thì sinh khóa ngẫu nhiên theo tiến trình (không dùng chuỗi tĩnh công khai)
+const FALLBACK_RUNTIME_SECRET = crypto.randomBytes(32).toString("hex");
+function getSecretKey(): string {
+  return process.env.ADMIN_JWT_SECRET || FALLBACK_RUNTIME_SECRET;
+}
 
 export function hashPassword(password: string, salt?: string) {
   const actualSalt = salt || crypto.randomBytes(16).toString("hex");
@@ -37,11 +41,11 @@ export interface AdminTokenPayload {
 export function signAdminToken(payload: Omit<AdminTokenPayload, "exp">): string {
   const data: AdminTokenPayload = {
     ...payload,
-    exp: Date.now() + 1000 * 60 * 60 * 24 * 7, // 7 days
+    exp: Date.now() + 1000 * 60 * 60 * 24, // 24 giờ
   };
   const base64Payload = Buffer.from(JSON.stringify(data)).toString("base64url");
   const signature = crypto
-    .createHmac("sha256", SECRET_KEY)
+    .createHmac("sha256", getSecretKey())
     .update(base64Payload)
     .digest("base64url");
   return `${base64Payload}.${signature}`;
@@ -49,19 +53,25 @@ export function signAdminToken(payload: Omit<AdminTokenPayload, "exp">): string 
 
 export function verifyAdminToken(token?: string): AdminTokenPayload | null {
   if (!token || !token.includes(".")) return null;
-  const [base64Payload, signature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [base64Payload, signature] = parts;
   const expectedSig = crypto
-    .createHmac("sha256", SECRET_KEY)
+    .createHmac("sha256", getSecretKey())
     .update(base64Payload)
     .digest("base64url");
 
-  if (signature !== expectedSig) return null;
+  const sigBuf = Buffer.from(signature, "utf-8");
+  const expBuf = Buffer.from(expectedSig, "utf-8");
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
 
   try {
     const parsed = JSON.parse(
       Buffer.from(base64Payload, "base64url").toString("utf-8")
     ) as AdminTokenPayload;
-    if (Date.now() > parsed.exp) return null;
+    if (!parsed?.username || Date.now() > parsed.exp) return null;
     return parsed;
   } catch {
     return null;
@@ -76,13 +86,15 @@ export function verifyAdminRequest(req: NextRequest): AdminTokenPayload | null {
 export async function ensureDefaultAdminUser() {
   await connectMongoDB();
   const count = await AdminUserModel.countDocuments();
-  if (count === 0) {
-    const { salt, passwordHash } = hashPassword("honviet3d@2026");
+  const initialPassword = process.env.ADMIN_INITIAL_PASSWORD;
+  if (count === 0 && initialPassword && initialPassword.length >= 8) {
+    const username = (process.env.ADMIN_USERNAME || "quantri_honviet").trim().toLowerCase();
+    const { salt, passwordHash } = hashPassword(initialPassword);
     await AdminUserModel.create({
-      username: "admin",
+      username,
       passwordHash,
       salt,
-      fullName: "Ban Quản Trị Hồn Việt 3D (KHKT)",
+      fullName: "Ban Quản Trị Hồn Việt 3D",
       role: "super_admin",
     });
   }

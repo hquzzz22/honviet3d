@@ -218,20 +218,21 @@ export default function AdminDashboardPage() {
         return;
       }
       const data = await res.json();
-      if (data.unauthorized) {
+      if (data.unauthorized || !data.ok || !data.admin) {
         window.location.href = "/admin/login";
         return;
       }
-      if (data.ok) {
-        if (data.admin) setAdminUser(data.admin);
-        setProvinces(data.provinces || []);
-        setCharacters(data.characters || []);
-        setQuizBank(data.quests?.quizBank || []);
-        setSurveys(data.surveys || []);
-        setUserProgress(data.userProgress || []);
-      }
+      setAdminUser(data.admin);
+      setProvinces(data.provinces || []);
+      setCharacters(data.characters || []);
+      setQuizBank(data.quests?.quizBank || []);
+      setSurveys(data.surveys || []);
+      setUserProgress(data.userProgress || []);
     } catch (e) {
       console.error("Failed to fetch admin data", e);
+      if (!adminUser) {
+        window.location.href = "/admin/login";
+      }
     } finally {
       setLoading(false);
     }
@@ -252,6 +253,7 @@ export default function AdminDashboardPage() {
     const res = await fetch("/api/admin/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify({
         action: "change_password",
         currentPassword,
@@ -513,6 +515,17 @@ export default function AdminDashboardPage() {
       obj.origin.toLowerCase().includes(q);
     return matchProv && matchCat && matchQuery;
   });
+
+  if (!adminUser) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-300">
+        <div className="flex items-center gap-2.5 text-sm font-medium">
+          <RotateCcw className="h-4 w-4 animate-spin text-amber-400" />
+          <span>Đang kiểm tra quyền truy cập Quản trị viên...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">

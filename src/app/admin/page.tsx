@@ -49,6 +49,7 @@ import {
   Music,
   Plus,
   RefreshCw,
+  Repeat,
   RotateCcw,
   Save,
   Search,
@@ -59,6 +60,7 @@ import {
   Users,
   Video,
   Volume2,
+  VolumeX,
   X,
   Image as ImageIcon,
   Play,
@@ -196,6 +198,17 @@ export default function AdminDashboardPage() {
     message: string;
   } | null>(null);
 
+  // Cấu hình Nhạc nền toàn trang (Bật/Tắt & Tải nhạc lặp lại liên tục)
+  const [musicEnabledInput, setMusicEnabledInput] = useState<boolean>(true);
+  const [musicModeInput, setMusicModeInput] = useState<"default" | "custom">(
+    "default"
+  );
+  const [musicUrlInput, setMusicUrlInput] = useState<string>("");
+  const [musicTitleInput, setMusicTitleInput] = useState<string>("");
+  const [musicVolumeInput, setMusicVolumeInput] = useState<number>(0.28);
+  const [musicSaving, setMusicSaving] = useState<boolean>(false);
+  const [uploadingBgMusic, setUploadingBgMusic] = useState<boolean>(false);
+
   // Bộ lọc cho tab Hiện vật
   const [filterProvinceId, setFilterProvinceId] = useState<string>("all");
   const [filterCategory, setFilterCategory] = useState<string>("all");
@@ -284,6 +297,19 @@ export default function AdminDashboardPage() {
         setAiModelInput(data.aiSettings.model || "gpt-4o-mini");
         setAiBaseUrlInput(
           data.aiSettings.baseUrl || "https://api.openai.com/v1"
+        );
+      }
+      if (data.musicSettings) {
+        setMusicEnabledInput(data.musicSettings.enabled !== false);
+        setMusicModeInput(
+          data.musicSettings.mode === "custom" ? "custom" : "default"
+        );
+        setMusicUrlInput(data.musicSettings.url || "");
+        setMusicTitleInput(data.musicSettings.title || "");
+        setMusicVolumeInput(
+          typeof data.musicSettings.volume === "number"
+            ? data.musicSettings.volume
+            : 0.28
         );
       }
     } catch (e) {
@@ -394,6 +420,98 @@ export default function AdminDashboardPage() {
       }
     } finally {
       setAiTesting(false);
+    }
+  };
+
+  const handleSaveMusicSettings = async (override?: {
+    enabled?: boolean;
+    mode?: "default" | "custom";
+    url?: string;
+    title?: string;
+    volume?: number;
+    toastLabel?: string;
+  }) => {
+    const nextEnabled =
+      override?.enabled !== undefined ? override.enabled : musicEnabledInput;
+    const nextMode = override?.mode ?? musicModeInput;
+    const nextUrl = (override?.url ?? musicUrlInput).trim();
+    const nextTitle = (override?.title ?? musicTitleInput).trim();
+    const nextVolume = override?.volume ?? musicVolumeInput;
+
+    if (nextEnabled && nextMode === "custom" && !nextUrl) {
+      alert(
+        "Vui lòng tải lên một tệp âm thanh (.mp3, .wav, .m4a, .ogg) hoặc dán đường dẫn nhạc trước khi lưu chế độ Nhạc nền riêng!"
+      );
+      return;
+    }
+
+    setMusicSaving(true);
+    try {
+      const result = await postAdminAction("save_music_settings", {
+        enabled: nextEnabled,
+        mode: nextMode,
+        url: nextUrl,
+        title: nextTitle,
+        volume: nextVolume,
+      });
+      if (result.ok && result.musicSettings) {
+        setMusicEnabledInput(result.musicSettings.enabled !== false);
+        setMusicModeInput(
+          result.musicSettings.mode === "custom" ? "custom" : "default"
+        );
+        setMusicUrlInput(result.musicSettings.url || "");
+        setMusicTitleInput(result.musicSettings.title || "");
+        setMusicVolumeInput(result.musicSettings.volume ?? 0.28);
+        showToast(
+          override?.toastLabel ||
+            (!result.musicSettings.enabled
+              ? "Đã tắt nhạc nền toàn trang thành công!"
+              : result.musicSettings.mode === "custom"
+                ? "Đã lưu nhạc nền riêng (tự động lặp lại liên tục)!"
+                : "Đã bật nhạc nền ngũ cung mặc định!")
+        );
+      } else {
+        alert(result.error || "Lỗi lưu cấu hình nhạc nền");
+      }
+    } finally {
+      setMusicSaving(false);
+    }
+  };
+
+  const handleUploadBgMusicFile = async (file: File) => {
+    setUploadingBgMusic(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.url) {
+        const cleanFileTitle = file.name.replace(/\.[^.]+$/, "").trim();
+        const nextTitle = musicTitleInput.trim() || cleanFileTitle;
+        setMusicEnabledInput(true);
+        setMusicModeInput("custom");
+        setMusicUrlInput(data.url);
+        setMusicTitleInput(nextTitle);
+        await handleSaveMusicSettings({
+          enabled: true,
+          mode: "custom",
+          url: data.url,
+          title: nextTitle,
+          volume: musicVolumeInput,
+          toastLabel: `Đã tải "${file.name}" lên R2 và áp dụng làm nhạc nền lặp lại!`,
+        });
+      } else {
+        alert(data.error || "Lỗi tải tệp âm thanh lên R2");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi kết nối khi tải tệp âm thanh");
+    } finally {
+      setUploadingBgMusic(false);
     }
   };
 
@@ -1185,6 +1303,269 @@ export default function AdminDashboardPage() {
                       {aiTestResult.message}
                     </div>
                   )}
+                </div>
+
+                {/* Background Music Configuration Card */}
+                <div className="bg-gradient-to-br from-amber-950/30 via-slate-900 to-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                        <Music className="w-5 h-5 text-amber-400" />
+                        <span>
+                          Cấu Hình Âm Thanh Nhạc Nền Toàn Trang (Bật/Tắt &amp; Tải Nhạc Lặp Lại)
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Bật/tắt toàn bộ nhạc nền website hoặc tải một bản nhạc mới (<code>.mp3</code>, <code>.wav</code>, <code>.m4a</code>, <code>.ogg</code>) lên Cloudflare R2 để phát lặp đi lặp lại liên tục.
+                      </p>
+                    </div>
+
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1.5 ${
+                        !musicEnabledInput
+                          ? "bg-rose-500/15 text-rose-300 border-rose-400/40"
+                          : musicModeInput === "custom" && musicUrlInput.trim()
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/40"
+                            : "bg-amber-400/15 text-amber-300 border-amber-400/35"
+                      }`}
+                    >
+                      {!musicEnabledInput ? (
+                        <>
+                          <VolumeX className="w-3.5 h-3.5" />
+                          <span>Đang tắt nhạc nền toàn trang</span>
+                        </>
+                      ) : musicModeInput === "custom" && musicUrlInput.trim() ? (
+                        <>
+                          <Repeat className="w-3.5 h-3.5" />
+                          <span>
+                            ✓ Đang phát nhạc riêng lặp lại
+                            {musicTitleInput ? ` (${musicTitleInput})` : ""}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>✓ Đang bật nhạc ngũ cung mặc định</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* 3 Mode Option Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setMusicEnabledInput(false)}
+                      className={`p-3.5 rounded-xl border text-left transition-all ${
+                        !musicEnabledInput
+                          ? "bg-rose-500/15 border-rose-400 text-white shadow-sm"
+                          : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-sm">
+                        <VolumeX
+                          className={`w-4 h-4 ${
+                            !musicEnabledInput ? "text-rose-400" : "text-slate-400"
+                          }`}
+                        />
+                        <span>Tắt hẳn nhạc nền</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Tắt toàn bộ nhạc nền trên mọi trang và ẩn nút nhạc nền phía người xem.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMusicEnabledInput(true);
+                        setMusicModeInput("default");
+                      }}
+                      className={`p-3.5 rounded-xl border text-left transition-all ${
+                        musicEnabledInput && musicModeInput === "default"
+                          ? "bg-amber-400/15 border-amber-400 text-white shadow-sm"
+                          : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-sm">
+                        <Sparkles
+                          className={`w-4 h-4 ${
+                            musicEnabledInput && musicModeInput === "default"
+                              ? "text-amber-400"
+                              : "text-slate-400"
+                          }`}
+                        />
+                        <span>Nhạc ngũ cung mặc định</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Giai điệu đàn tranh ngũ cung nhẹ nhàng tự tổng hợp sẵn (0MB dung lượng).
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMusicEnabledInput(true);
+                        setMusicModeInput("custom");
+                      }}
+                      className={`p-3.5 rounded-xl border text-left transition-all ${
+                        musicEnabledInput && musicModeInput === "custom"
+                          ? "bg-emerald-500/15 border-emerald-400 text-white shadow-sm"
+                          : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-sm">
+                        <Repeat
+                          className={`w-4 h-4 ${
+                            musicEnabledInput && musicModeInput === "custom"
+                              ? "text-emerald-400"
+                              : "text-slate-400"
+                          }`}
+                        />
+                        <span>Tải nhạc nền riêng (Lặp lại)</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Tải tệp âm thanh từ máy tính lên R2 để phát lặp đi lặp lại liên tục.
+                      </p>
+                    </button>
+                  </div>
+
+                  {/* Custom Audio Upload & Loop Preview */}
+                  {musicEnabledInput && musicModeInput === "custom" && (
+                    <div className="p-4 rounded-xl bg-slate-950/90 border border-slate-800 space-y-3 text-xs">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div className="md:col-span-5">
+                          <label className="font-bold text-slate-300 block mb-1">
+                            1. Tải tệp âm thanh mới từ máy lên R2 (Tối đa 30MB)
+                          </label>
+                          <label className="w-full cursor-pointer px-3.5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold flex items-center justify-center gap-2 transition">
+                            <Upload className="w-4 h-4" />
+                            <span>
+                              {uploadingBgMusic
+                                ? "Đang tải nhạc lên Cloudflare R2..."
+                                : "Chọn tệp nhạc (.mp3, .wav, .m4a, .ogg)"}
+                            </span>
+                            <input
+                              type="file"
+                              accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac"
+                              disabled={uploadingBgMusic}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  void handleUploadBgMusicFile(file);
+                                }
+                                e.currentTarget.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        <div className="md:col-span-4">
+                          <label className="font-bold text-slate-300 block mb-1">
+                            2. Hoặc dán đường dẫn tệp nhạc (URL / R2 CDN)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="https://cdn.khamphahonviet.com/honviet3d/audio/..."
+                            value={musicUrlInput}
+                            onChange={(e) => setMusicUrlInput(e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                          />
+                        </div>
+
+                        <div className="md:col-span-3">
+                          <label className="font-bold text-slate-300 block mb-1">
+                            Tên bản nhạc (Ghi chú hiển thị)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="VD: Hòa tấu Sáo trúc & Đàn tranh"
+                            value={musicTitleInput}
+                            onChange={(e) => setMusicTitleInput(e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                          />
+                        </div>
+                      </div>
+
+                      {musicUrlInput.trim() && (
+                        <div className="pt-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5">
+                              <Repeat className="w-3.5 h-3.5" />
+                              Nghe thử bản nhạc đang chọn (Đã bật tự động lặp lại liên tục):
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMusicUrlInput("");
+                                setMusicTitleInput("");
+                                setMusicModeInput("default");
+                              }}
+                              className="text-[11px] text-rose-300 hover:underline"
+                            >
+                              Xóa tệp nhạc riêng, chuyển về mặc định
+                            </button>
+                          </div>
+                          <audio
+                            controls
+                            loop
+                            preload="metadata"
+                            src={musicUrlInput.trim()}
+                            className="w-full h-10 rounded-lg"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Volume Slider + Save Button */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
+                    {musicEnabledInput ? (
+                      <div className="flex-1 max-w-xl space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-300">
+                            Âm lượng nhạc nền mặc định:{" "}
+                            <strong className="text-amber-400">
+                              {Math.round(musicVolumeInput * 100)}%
+                            </strong>
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Tự hạ nhỏ khi mở Video tư liệu / Thuyết minh AI
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.05}
+                          max={0.8}
+                          step={0.01}
+                          value={musicVolumeInput}
+                          onChange={(e) =>
+                            setMusicVolumeInput(Number(e.target.value))
+                          }
+                          className="w-full accent-amber-400 cursor-pointer"
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-200/90">
+                        Nhấn <strong>Lưu Cấu Hình Nhạc Nền</strong> bên phải để áp dụng tắt hẳn nhạc nền trên toàn website.
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={musicSaving || uploadingBgMusic}
+                      onClick={() => void handleSaveMusicSettings()}
+                      className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-60 shrink-0"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>
+                        {musicSaving
+                          ? "Đang lưu..."
+                          : "Lưu Cấu Hình Nhạc Nền"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Breakdown by 6 Digitized Value Groups */}

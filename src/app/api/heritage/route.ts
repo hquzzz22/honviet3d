@@ -5,6 +5,7 @@ import {
   ProvinceModel,
   QuestBundleModel,
   SurveyResponseModel,
+  SystemSettingModel,
   UserProgressModel,
   ValueGroupModel,
 } from "@/models/HeritageModels";
@@ -23,6 +24,7 @@ export async function GET() {
       questBundle,
       surveyCount,
       progressCount,
+      musicDoc,
     ] = await Promise.all([
       ProvinceModel.find({}, { _id: 0, __v: 0 }).sort({ order: 1 }).lean(),
       CharacterModel.find({}, { _id: 0, __v: 0 }).lean(),
@@ -30,12 +32,31 @@ export async function GET() {
       QuestBundleModel.findOne({ bundleKey: "main" }, { _id: 0, __v: 0 }).lean(),
       SurveyResponseModel.countDocuments(),
       UserProgressModel.countDocuments(),
+      SystemSettingModel.findOne({ key: "music_config" }).lean(),
     ]);
 
     const artifactCount = provinces.reduce(
       (sum, p) => sum + (p.objects ? p.objects.length : 0),
       0
     );
+
+    const savedUrl = (musicDoc?.bgMusicUrl || "").trim();
+    const effectiveMode =
+      musicDoc?.bgMusicMode === "custom" || (!musicDoc?.bgMusicMode && savedUrl)
+        ? "custom"
+        : "default";
+    const musicSettings = {
+      enabled: musicDoc ? musicDoc.bgMusicEnabled !== false : true,
+      mode: effectiveMode,
+      url: effectiveMode === "custom" ? savedUrl : "",
+      title:
+        effectiveMode === "custom" ? (musicDoc?.bgMusicTitle || "").trim() : "",
+      volume:
+        typeof musicDoc?.bgMusicVolume === "number" &&
+        Number.isFinite(musicDoc.bgMusicVolume)
+          ? Math.min(0.9, Math.max(0.05, musicDoc.bgMusicVolume))
+          : 0.28,
+    };
 
     return NextResponse.json(
       {
@@ -47,6 +68,7 @@ export async function GET() {
           surveyCount,
           progressCount,
         },
+        musicSettings,
         provinces,
         characters,
         valueGroups,

@@ -75,7 +75,9 @@ interface HeritageContextType {
   /** Trang chủ đang ở chế độ Toàn cảnh 11 địa phương (true) hay đang xem 1 tỉnh (false) */
   isOverviewMode: boolean;
   setIsOverviewMode: (value: boolean) => void;
-  /** Nhạc nền du dương */
+  /** Nhạc nền du dương (đồng bộ theo cấu hình toàn trang từ Admin) */
+  siteMusicAllowed: boolean;
+  siteMusicTitle: string;
   musicEnabled: boolean;
   musicPlaying: boolean;
   toggleMusic: () => void;
@@ -166,30 +168,45 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
   const isInitialLoadDone = useRef<boolean>(false);
 
   const [isOverviewMode, setIsOverviewMode] = useState<boolean>(true);
-  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
+  const [siteMusicAllowed, setSiteMusicAllowed] = useState<boolean>(true);
+  const [siteMusicTitle, setSiteMusicTitle] = useState<string>("");
+  const [userMusicPref, setUserMusicPref] = useState<boolean>(true);
   const [musicPlaying, setMusicPlaying] = useState<boolean>(false);
   const [introOpen, setIntroOpen] = useState<boolean>(false);
+  const siteMusicAllowedRef = useRef<boolean>(true);
   const musicEnabledRef = useRef<boolean>(true);
   const sessionMusicStarted = useRef<boolean>(false);
+  const wasAdminRouteRef = useRef<boolean>(false);
+
+  const musicEnabled = siteMusicAllowed && userMusicPref;
 
   const startMusic = () => {
-    if (!musicEnabledRef.current || ambientMusic.playing) return;
-    ambientMusic.start();
-    setMusicPlaying(true);
+    if (
+      !siteMusicAllowedRef.current ||
+      !musicEnabledRef.current ||
+      ambientMusic.playing
+    ) {
+      return;
+    }
+    void ambientMusic.start().then((ok) => {
+      if (ok) setMusicPlaying(true);
+    });
   };
 
   const toggleMusic = () => {
+    if (!siteMusicAllowedRef.current) return;
     const next = !musicEnabledRef.current;
     musicEnabledRef.current = next;
-    setMusicEnabled(next);
+    setUserMusicPref(next);
     try {
       window.localStorage.setItem(MUSIC_PREF_KEY, next ? "on" : "off");
     } catch {
       /* bỏ qua */
     }
     if (next) {
-      ambientMusic.start();
-      setMusicPlaying(true);
+      void ambientMusic.start().then((ok) => {
+        setMusicPlaying(ok);
+      });
     } else {
       ambientMusic.stop();
       setMusicPlaying(false);
@@ -205,21 +222,27 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* bỏ qua */
     }
+    if (!siteMusicAllowedRef.current) {
+      ambientMusic.stop();
+      setMusicPlaying(false);
+      return;
+    }
     if (withMusic) {
       if (!musicEnabledRef.current) {
         musicEnabledRef.current = true;
-        setMusicEnabled(true);
+        setUserMusicPref(true);
         try {
           window.localStorage.setItem(MUSIC_PREF_KEY, "on");
         } catch {
           /* bỏ qua */
         }
       }
-      ambientMusic.start();
-      setMusicPlaying(true);
+      void ambientMusic.start().then((ok) => {
+        setMusicPlaying(ok);
+      });
     } else {
       musicEnabledRef.current = false;
-      setMusicEnabled(false);
+      setUserMusicPref(false);
       ambientMusic.stop();
       setMusicPlaying(false);
       try {
@@ -242,9 +265,10 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     }
     const enabled = musicPref !== "off";
     musicEnabledRef.current = enabled;
-    setMusicEnabled(enabled);
+    setUserMusicPref(enabled);
 
     const isAdmin = window.location.pathname.startsWith("/admin");
+    wasAdminRouteRef.current = isAdmin;
     const isHome = window.location.pathname === "/";
     if (!introSeen && isHome) setIntroOpen(true);
 
@@ -252,33 +276,20 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     // nhạc nền sẽ bật ở lần chạm đầu tiên của người dùng
     if ((introSeen || !isHome) && enabled && !isAdmin) {
       const onFirstGesture = () => {
-        if (musicEnabledRef.current && !ambientMusic.playing) {
-          ambientMusic.start();
-          setMusicPlaying(true);
+        if (
+          siteMusicAllowedRef.current &&
+          musicEnabledRef.current &&
+          !ambientMusic.playing
+        ) {
+          void ambientMusic.start().then((ok) => {
+            if (ok) setMusicPlaying(true);
+          });
         }
       };
       window.addEventListener("pointerdown", onFirstGesture, { once: true });
       return () => window.removeEventListener("pointerdown", onFirstGesture);
     }
   }, []);
-
-  // Không phát nhạc nền trong trang Quản trị
-  const pathname = usePathname();
-  useEffect(() => {
-    const isAdmin = pathname?.startsWith("/admin");
-    if (isAdmin && ambientMusic.playing) {
-      ambientMusic.stop();
-      setMusicPlaying(false);
-    } else if (!isAdmin && musicEnabledRef.current && musicPlaying === false && sessionMusicStarted.current) {
-      ambientMusic.start();
-      setMusicPlaying(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
-  useEffect(() => {
-    if (musicPlaying) sessionMusicStarted.current = true;
-  }, [musicPlaying]);
 
   const refreshFromMongoDB = async () => {
     try {
@@ -290,6 +301,30 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
         if (data.stats) {
           setDbStats(data.stats);
         }
+        if (data.musicSettings) {
+          const allowed = data.musicSettings.enabled !== false;
+          siteMusicAllowedRef.current = allowed;
+          setSiteMusicAllowed(allowed);
+          setSiteMusicTitle(data.musicSettings.title || "");
+          ambientMusic.configure({
+            enabled: allowed,
+            url: data.musicSettings.url || "",
+            volume: data.musicSettings.volume,
+          });
+          if (!allowed) {
+            setMusicPlaying(false);
+          } else if (
+            typeof window !== "undefined" &&
+            !window.location.pathname.startsWith("/admin") &&
+            musicEnabledRef.current &&
+            sessionMusicStarted.current &&
+            !ambientMusic.playing
+          ) {
+            void ambientMusic.start().then((ok) => {
+              setMusicPlaying(ok);
+            });
+          }
+        }
       } else {
         setDbStatus("error");
       }
@@ -297,6 +332,42 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
       setDbStatus("error");
     }
   };
+
+  // Không phát nhạc nền trong trang Quản trị; tự đồng bộ lại khi quay về trang công khai
+  const pathname = usePathname();
+  useEffect(() => {
+    const isAdmin = Boolean(pathname?.startsWith("/admin"));
+    const justLeftAdmin = wasAdminRouteRef.current && !isAdmin;
+    wasAdminRouteRef.current = isAdmin;
+
+    if (isAdmin) {
+      if (ambientMusic.playing) {
+        ambientMusic.stop();
+        setMusicPlaying(false);
+      }
+      return;
+    }
+
+    if (justLeftAdmin) {
+      void refreshFromMongoDB();
+    }
+
+    if (
+      siteMusicAllowedRef.current &&
+      musicEnabledRef.current &&
+      !ambientMusic.playing &&
+      sessionMusicStarted.current
+    ) {
+      void ambientMusic.start().then((ok) => {
+        setMusicPlaying(ok);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  useEffect(() => {
+    if (musicPlaying) sessionMusicStarted.current = true;
+  }, [musicPlaying]);
 
   // 1. Tải toàn bộ dữ liệu 11 địa phương & tiến trình người học từ MongoDB khi khởi động
   useEffect(() => {
@@ -536,6 +607,8 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
         unlockBadge,
         isOverviewMode,
         setIsOverviewMode,
+        siteMusicAllowed,
+        siteMusicTitle,
         musicEnabled,
         musicPlaying,
         toggleMusic,

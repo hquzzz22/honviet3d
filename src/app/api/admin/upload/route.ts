@@ -61,7 +61,7 @@ function classifyFile(file: File): {
   }
   if (AUDIO_MIMES.has(mime)) {
     const ext = rawExt || (mime.includes("wav") ? ".wav" : mime.includes("ogg") ? ".ogg" : mime.includes("m4a") || mime.includes("mp4") ? ".m4a" : ".mp3");
-    return { folder: "audio", contentType: mime === "audio/mp3" ? "audio/mpeg" : mime, ext, maxBytes: 20 * 1024 * 1024 };
+    return { folder: "audio", contentType: mime === "audio/mp3" ? "audio/mpeg" : mime, ext, maxBytes: 30 * 1024 * 1024 };
   }
   if (VIDEO_MIMES.has(mime)) {
     const ext = rawExt || (mime === "video/webm" ? ".webm" : ".mp4");
@@ -74,9 +74,7 @@ function classifyFile(file: File): {
     const maxBytes =
       fallback.folder === "images"
         ? 15 * 1024 * 1024
-        : fallback.folder === "audio"
-          ? 20 * 1024 * 1024
-          : 30 * 1024 * 1024;
+        : 30 * 1024 * 1024;
     return {
       folder: fallback.folder,
       contentType: fallback.mime,

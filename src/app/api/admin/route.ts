@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
       surveys,
       userProgress,
       aiResolved,
+      musicDoc,
     ] = await Promise.all([
       ProvinceModel.find({}, { _id: 0, __v: 0 }).sort({ order: 1 }).lean(),
       CharacterModel.find({}, { _id: 0, __v: 0 }).lean(),
@@ -57,7 +58,15 @@ export async function GET(req: NextRequest) {
         .sort({ updatedAt: -1 })
         .lean(),
       resolveOpenAIConfig(),
+      SystemSettingModel.findOne({ key: "music_config" }).lean(),
     ]);
+
+    const savedMusicUrl = (musicDoc?.bgMusicUrl || "").trim();
+    const savedMusicMode: "default" | "custom" =
+      musicDoc?.bgMusicMode === "custom" ||
+      (!musicDoc?.bgMusicMode && Boolean(savedMusicUrl))
+        ? "custom"
+        : "default";
 
     return NextResponse.json({
       ok: true,
@@ -74,6 +83,17 @@ export async function GET(req: NextRequest) {
         maskedKey: maskApiKey(aiResolved.apiKey),
         model: aiResolved.model,
         baseUrl: aiResolved.baseUrl,
+      },
+      musicSettings: {
+        enabled: musicDoc ? musicDoc.bgMusicEnabled !== false : true,
+        mode: savedMusicMode,
+        url: savedMusicUrl,
+        title: (musicDoc?.bgMusicTitle || "").trim(),
+        volume:
+          typeof musicDoc?.bgMusicVolume === "number" &&
+          Number.isFinite(musicDoc.bgMusicVolume)
+            ? Math.min(0.9, Math.max(0.05, musicDoc.bgMusicVolume))
+            : 0.28,
       },
     });
   } catch (error: unknown) {
@@ -397,6 +417,53 @@ export async function POST(req: NextRequest) {
           ok: true,
           reply: result.reply,
           model: testModel,
+        });
+      }
+
+      // 16. CẬP NHẬT CẤU HÌNH NHẠC NỀN TOÀN TRANG (BẬT/TẮT & TẢI NHẠC LẶP LẠI)
+      case "save_music_settings": {
+        const { enabled, mode, url, title, volume } = (payload || {}) as {
+          enabled?: boolean;
+          mode?: "default" | "custom";
+          url?: string;
+          title?: string;
+          volume?: number;
+        };
+
+        const nextEnabled = enabled !== false;
+        const nextUrl = typeof url === "string" ? url.trim() : "";
+        const nextTitle = typeof title === "string" ? title.trim() : "";
+        const nextMode: "default" | "custom" =
+          mode === "custom" && nextUrl.length > 0 ? "custom" : "default";
+        const rawVol = Number(volume);
+        const nextVolume = Number.isFinite(rawVol)
+          ? Math.min(0.9, Math.max(0.05, Number(rawVol.toFixed(2))))
+          : 0.28;
+
+        await SystemSettingModel.findOneAndUpdate(
+          { key: "music_config" },
+          {
+            $set: {
+              key: "music_config",
+              bgMusicEnabled: nextEnabled,
+              bgMusicMode: nextMode,
+              bgMusicUrl: nextUrl,
+              bgMusicTitle: nextTitle,
+              bgMusicVolume: nextVolume,
+            },
+          },
+          { upsert: true, new: true }
+        );
+
+        return NextResponse.json({
+          ok: true,
+          musicSettings: {
+            enabled: nextEnabled,
+            mode: nextMode,
+            url: nextUrl,
+            title: nextTitle,
+            volume: nextVolume,
+          },
         });
       }
 

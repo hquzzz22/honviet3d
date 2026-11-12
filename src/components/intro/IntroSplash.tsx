@@ -230,7 +230,7 @@ function DrumPieces({ animate }: { animate: boolean }) {
 type Phase = "assemble" | "reveal" | "exit";
 
 export function IntroSplash() {
-  const { introOpen, closeIntro, lowSpecMode, audioEnabled } = useHeritage();
+  const { introOpen, closeIntro, lowSpecMode, audioEnabled, siteMusicAllowed } = useHeritage();
   const [phase, setPhase] = useState<Phase>("assemble");
   const [visible, setVisible] = useState(false);
   const [animateDrum, setAnimateDrum] = useState(true);
@@ -263,12 +263,12 @@ export function IntroSplash() {
 
   const enter = (withMusic: boolean) => {
     if (phase === "exit") return;
-    if (withMusic && audioEnabled) {
+    if (audioEnabled && (withMusic || !siteMusicAllowed)) {
       soundSynth.play("drum-hit");
       setTimeout(() => soundSynth.play("gong-strike"), 160);
     }
-    // Gọi ngay trong cú bấm để trình duyệt cho phép phát nhạc
-    closeIntro(withMusic);
+    // Gọi ngay trong cú bấm để trình duyệt cho phép phát nhạc (nếu Admin đang bật nhạc nền)
+    closeIntro(siteMusicAllowed ? withMusic : false);
     setPhase("exit");
     setTimeout(() => setVisible(false), 1100);
   };
@@ -276,13 +276,13 @@ export function IntroSplash() {
   useEffect(() => {
     if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && phase === "reveal") enter(true);
+      if (e.key === "Enter" && phase === "reveal") enter(siteMusicAllowed);
       if (e.key === "Escape" && phase === "assemble") setPhase("reveal");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, phase]);
+  }, [visible, phase, siteMusicAllowed]);
 
   if (!visible) return null;
 
@@ -408,20 +408,22 @@ export function IntroSplash() {
                 <button
                   type="button"
                   autoFocus
-                  onClick={() => enter(true)}
+                  onClick={() => enter(siteMusicAllowed)}
                   className="intro-cta group inline-flex items-center gap-2.5 rounded-2xl border border-amber-100/50 bg-gradient-to-r from-[#f6d586] via-[#e0b252] to-[#c8922f] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-[#1a120a] shadow-[0_10px_40px_rgba(224,178,82,0.35)] transition hover:brightness-110 sm:gap-3 sm:px-7 sm:py-3.5 sm:text-base"
                 >
-                  <Music2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                  {siteMusicAllowed && <Music2 className="h-4 w-4 sm:h-5 sm:w-5" />}
                   Bước vào hành trình
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 sm:h-5 sm:w-5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => enter(false)}
-                  className="inline-flex items-center gap-1.5 py-0.5 text-[11px] text-stone-400 underline-offset-4 transition hover:text-amber-200 hover:underline sm:text-xs"
-                >
-                  <VolumeX className="h-3.5 w-3.5" /> Vào không có nhạc nền
-                </button>
+                {siteMusicAllowed && (
+                  <button
+                    type="button"
+                    onClick={() => enter(false)}
+                    className="inline-flex items-center gap-1.5 py-0.5 text-[11px] text-stone-400 underline-offset-4 transition hover:text-amber-200 hover:underline sm:text-xs"
+                  >
+                    <VolumeX className="h-3.5 w-3.5" /> Vào không có nhạc nền
+                  </button>
+                )}
               </div>
             </div>
           </div>

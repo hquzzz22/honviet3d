@@ -53,7 +53,7 @@ const LINKS = [
 ] as const;
 
 export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNight, weather, setWeather }: Props) {
-  const { provinces, activeProvince, selectProvince, audioEnabled, toggleAudio, musicEnabled, toggleMusic, openIntro } = useHeritage();
+  const { provinces, activeProvince, selectProvince, audioEnabled, toggleAudio, siteMusicAllowed, siteMusicTitle, musicEnabled, toggleMusic, openIntro } = useHeritage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [surveyOpen, setSurveyOpen] = useState(false);
@@ -200,15 +200,21 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
-          <button
-            onClick={toggleMusic}
-            aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
-            title={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
-            className={`relative flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 ${musicEnabled ? "text-amber-200" : "text-slate-500"}`}
-          >
-            <Music2 className="h-4 w-4" />
-            {!musicEnabled && <span className="absolute h-[1.5px] w-5 rotate-45 rounded bg-slate-400" />}
-          </button>
+          {siteMusicAllowed && (
+            <button
+              onClick={toggleMusic}
+              aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
+              title={
+                musicEnabled
+                  ? `Tắt nhạc nền${siteMusicTitle ? ` (${siteMusicTitle})` : ""}`
+                  : `Bật nhạc nền${siteMusicTitle ? ` (${siteMusicTitle})` : ""}`
+              }
+              className={`relative flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 ${musicEnabled ? "text-amber-200" : "text-slate-500"}`}
+            >
+              <Music2 className="h-4 w-4" />
+              {!musicEnabled && <span className="absolute h-[1.5px] w-5 rotate-45 rounded bg-slate-400" />}
+            </button>
+          )}
           <button
             onClick={toggleAudio}
             aria-label={audioEnabled ? "Tắt âm thanh hiệu ứng" : "Bật âm thanh hiệu ứng"}
@@ -287,23 +293,25 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
               Tùy chỉnh không gian
             </p>
             <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={toggleMusic}
-                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
-                  musicEnabled
-                    ? "border-amber-300/35 bg-amber-300/15 text-amber-100"
-                    : "border-white/10 bg-white/[0.04] text-slate-400"
-                }`}
-              >
-                <Music2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Nhạc: {musicEnabled ? "Bật" : "Tắt"}</span>
-              </button>
+              {siteMusicAllowed && (
+                <button
+                  type="button"
+                  onClick={toggleMusic}
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
+                    musicEnabled
+                      ? "border-amber-300/35 bg-amber-300/15 text-amber-100"
+                      : "border-white/10 bg-white/[0.04] text-slate-400"
+                  }`}
+                >
+                  <Music2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Nhạc: {musicEnabled ? "Bật" : "Tắt"}</span>
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={toggleAudio}
-                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
+                className={`${siteMusicAllowed ? "" : "col-span-2 "}flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
                   audioEnabled
                     ? "border-amber-300/35 bg-amber-300/15 text-amber-100"
                     : "border-white/10 bg-white/[0.04] text-slate-400"

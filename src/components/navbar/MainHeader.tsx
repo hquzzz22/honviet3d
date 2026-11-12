@@ -62,6 +62,8 @@ export function MainHeader() {
     score,
     audioEnabled,
     toggleAudio,
+    siteMusicAllowed,
+    siteMusicTitle,
     musicEnabled,
     toggleMusic,
   } = useHeritage();
@@ -113,15 +115,21 @@ export function MainHeader() {
           <strong className="text-amber-400">{score} điểm</strong>
         </div>
 
-        <button
-          onClick={toggleMusic}
-          title={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
-          aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
-          className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 transition-colors hover:bg-slate-800 sm:flex"
-        >
-          <Music2 className={`h-4 w-4 ${musicEnabled ? "text-amber-400" : "text-slate-500"}`} />
-          {!musicEnabled && <span className="absolute h-[1.5px] w-5 rotate-45 rounded bg-slate-400" />}
-        </button>
+        {siteMusicAllowed && (
+          <button
+            onClick={toggleMusic}
+            title={
+              musicEnabled
+                ? `Tắt nhạc nền${siteMusicTitle ? ` (${siteMusicTitle})` : ""}`
+                : `Bật nhạc nền${siteMusicTitle ? ` (${siteMusicTitle})` : ""}`
+            }
+            aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"}
+            className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 transition-colors hover:bg-slate-800 sm:flex"
+          >
+            <Music2 className={`h-4 w-4 ${musicEnabled ? "text-amber-400" : "text-slate-500"}`} />
+            {!musicEnabled && <span className="absolute h-[1.5px] w-5 rotate-45 rounded bg-slate-400" />}
+          </button>
+        )}
 
         <button
           onClick={toggleAudio}
@@ -188,21 +196,23 @@ export function MainHeader() {
                 <strong className="text-amber-400">{score} điểm</strong>
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:hidden">
-                <button
-                  type="button"
-                  onClick={toggleMusic}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${musicEnabled
-                    ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
-                    : "border-slate-800 bg-slate-950/60 text-slate-400"
-                    }`}
-                >
-                  <Music2 className="h-3.5 w-3.5" />
-                  Nhạc: {musicEnabled ? "Bật" : "Tắt"}
-                </button>
+                {siteMusicAllowed && (
+                  <button
+                    type="button"
+                    onClick={toggleMusic}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${musicEnabled
+                      ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
+                      : "border-slate-800 bg-slate-950/60 text-slate-400"
+                      }`}
+                  >
+                    <Music2 className="h-3.5 w-3.5" />
+                    Nhạc: {musicEnabled ? "Bật" : "Tắt"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={toggleAudio}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${audioEnabled
+                  className={`${siteMusicAllowed ? "" : "col-span-2 "}flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${audioEnabled
                     ? "border-amber-400/35 bg-amber-400/15 text-amber-200"
                     : "border-slate-800 bg-slate-950/60 text-slate-400"
                     }`}

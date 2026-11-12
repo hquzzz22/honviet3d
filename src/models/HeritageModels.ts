@@ -260,12 +260,17 @@ export const AdminUserModel: Model<AdminUserDoc> =
   mongoose.models.AdminUser ||
   mongoose.model<AdminUserDoc>("AdminUser", AdminUserSchema, "admin_users");
 
-// 9. Schema Cấu hình Hệ thống & Trí tuệ nhân tạo OpenAI (collection system_settings)
+// 9. Schema Cấu hình Hệ thống, OpenAI & Nhạc nền toàn trang (collection system_settings)
 export interface SystemSettingDoc {
   key: string;
   openaiApiKey?: string;
   openaiModel?: string;
   openaiBaseUrl?: string;
+  bgMusicEnabled?: boolean;
+  bgMusicMode?: "default" | "custom";
+  bgMusicUrl?: string;
+  bgMusicTitle?: string;
+  bgMusicVolume?: number;
 }
 
 const SystemSettingSchema = new Schema<SystemSettingDoc>(
@@ -274,9 +279,21 @@ const SystemSettingSchema = new Schema<SystemSettingDoc>(
     openaiApiKey: { type: String, required: false },
     openaiModel: { type: String, default: "gpt-4o-mini" },
     openaiBaseUrl: { type: String, default: "https://api.openai.com/v1" },
+    bgMusicEnabled: { type: Boolean, default: true },
+    bgMusicMode: { type: String, default: "default" },
+    bgMusicUrl: { type: String, default: "" },
+    bgMusicTitle: { type: String, default: "" },
+    bgMusicVolume: { type: Number, default: 0.28 },
   },
   { timestamps: true }
 );
+
+if (
+  mongoose.models.SystemSetting &&
+  !mongoose.models.SystemSetting.schema.path("bgMusicEnabled")
+) {
+  delete mongoose.models.SystemSetting;
+}
 
 export const SystemSettingModel: Model<SystemSettingDoc> =
   mongoose.models.SystemSetting ||

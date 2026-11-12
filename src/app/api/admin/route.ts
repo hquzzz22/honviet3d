@@ -123,6 +123,8 @@ export async function POST(req: NextRequest) {
               questHint: updates.questHint,
               heroImage: updates.heroImage,
               thumbImage: updates.thumbImage,
+              overviewVideoUrl: updates.overviewVideoUrl,
+              overviewPosterUrl: updates.overviewPosterUrl,
             },
           },
           { new: true, projection: { _id: 0, __v: 0 } }

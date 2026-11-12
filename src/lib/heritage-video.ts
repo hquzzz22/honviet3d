@@ -31,7 +31,7 @@ export function getHeritageVideoSource(value?: string): HeritageVideoSource | nu
       return id ? { kind: "youtube", src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` } : null;
     }
 
-    if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) {
+    if (/\.(mp4|webm|ogg|mov|m4v)$/i.test(url.pathname)) {
       return { kind: "file", src: url.toString() };
     }
   } catch {

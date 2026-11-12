@@ -160,6 +160,9 @@ export interface ProvinceSpace {
   /** Ảnh đại diện / toàn cảnh thực tế của địa phương */
   heroImage?: string;
   thumbImage?: string;
+  /** Video giới thiệu tổng quát của địa phương / lễ hội (R2 MP4 hoặc YouTube) */
+  overviewVideoUrl?: string;
+  overviewPosterUrl?: string;
   objects: ArtifactObject[];
 }
 

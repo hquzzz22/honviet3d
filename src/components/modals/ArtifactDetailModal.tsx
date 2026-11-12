@@ -148,7 +148,9 @@ export function ArtifactDetailModal() {
                     ) : (
                       <video
                         src={videoSource.src}
+                        poster={photoUrl}
                         controls
+                        preload="metadata"
                         playsInline
                         className="h-full w-full object-contain"
                       >

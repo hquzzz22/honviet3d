@@ -2287,6 +2287,88 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-emerald-300 block mb-1">
+                  Video Tổng Quát Địa Phương / Lễ Hội (MP4 R2 hoặc YouTube)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://cdn.khamphahonviet.com/...mp4 hoặc link YouTube"
+                    value={editingProvince.overviewVideoUrl || ""}
+                    onChange={(e) =>
+                      setEditingProvince({
+                        ...editingProvince,
+                        overviewVideoUrl: e.target.value,
+                      })
+                    }
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                  <label className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Video R2</span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          handleUploadFile(file, (url) => {
+                            setEditingProvince((prev) =>
+                              prev ? { ...prev, overviewVideoUrl: url } : prev
+                            );
+                          });
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Ảnh Bìa Cho Video Tổng Quát (Tùy chọn)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Để trống sẽ tự dùng Ảnh Toàn Cảnh..."
+                    value={editingProvince.overviewPosterUrl || ""}
+                    onChange={(e) =>
+                      setEditingProvince({
+                        ...editingProvince,
+                        overviewPosterUrl: e.target.value,
+                      })
+                    }
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                  <label className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl cursor-pointer text-slate-200 font-semibold flex items-center gap-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Ảnh bìa</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          handleUploadFile(file, (url) => {
+                            setEditingProvince((prev) =>
+                              prev ? { ...prev, overviewPosterUrl: url } : prev
+                            );
+                          });
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <div className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"

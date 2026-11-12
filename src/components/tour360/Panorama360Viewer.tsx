@@ -8,6 +8,8 @@ import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import { SceneAmbience, type WeatherMode } from "@/components/scene/SceneAmbience";
 import { RitualCorner } from "@/components/interactive/RitualCorner";
 import { resolveArtifactInteraction } from "@/lib/default-interactions";
+import { getHeritageVideoSource } from "@/lib/heritage-video";
+import { ambientMusic } from "@/lib/ambient-music";
 import {
   BookOpen,
   Check,
@@ -124,8 +126,20 @@ export function Panorama360Viewer({
   const [showInfoCard, setShowInfoCard] = useState<boolean>(false);
   const [ritualOpen, setRitualOpen] = useState<boolean>(false);
   const [showExploreTip, setShowExploreTip] = useState<boolean>(false);
+  const [overviewVideoOpen, setOverviewVideoOpen] = useState<boolean>(false);
   const [isMobile, setIsMobile] = useState<boolean>(false);
   const [groundOffset, setGroundOffset] = useState<number>(72);
+  const provinceVideoSource = getHeritageVideoSource(activeProvince.overviewVideoUrl);
+
+  useEffect(() => {
+    setOverviewVideoOpen(false);
+  }, [activeProvince.id]);
+
+  useEffect(() => {
+    if (!overviewVideoOpen) return;
+    ambientMusic.holdDuck();
+    return () => ambientMusic.releaseDuck();
+  }, [overviewVideoOpen]);
 
   useEffect(() => {
     const w = window.innerWidth;
@@ -397,6 +411,21 @@ export function Panorama360Viewer({
               </span>
             </button>
           )}
+
+          {provinceVideoSource && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowInfoCard(false);
+                setRitualOpen(false);
+                setOverviewVideoOpen(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-emerald-300/40 bg-slate-950/90 px-2.5 py-2 text-[11px] font-semibold text-emerald-200 shadow-xl backdrop-blur-xl transition active:scale-95"
+            >
+              <PlayCircle className="h-3.5 w-3.5 text-emerald-300" />
+              <span>Video</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -519,6 +548,22 @@ export function Panorama360Viewer({
                 </div>
               )}
 
+              {provinceVideoSource && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined" && window.innerWidth < 640) {
+                      setShowInfoCard(false);
+                    }
+                    setOverviewVideoOpen(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  <PlayCircle className="h-4 w-4 shrink-0 text-emerald-300" />
+                  <span className="truncate">Xem Video Tổng Quát Không Gian</span>
+                </button>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -573,6 +618,64 @@ export function Panorama360Viewer({
           }}
           hideMobileTrigger
         />
+      )}
+
+      {/* 7. CỬA SỔ VIDEO TỔNG QUÁT ĐỊA PHƯƠNG / LỄ HỘI */}
+      {overviewVideoOpen && provinceVideoSource && (
+        <div
+          onClick={() => setOverviewVideoOpen(false)}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="chat-pop w-full max-w-4xl overflow-hidden rounded-2xl border border-amber-300/35 bg-[#0e151f] shadow-2xl sm:rounded-3xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Video tư liệu tổng quát • {activeProvince.name}
+                </p>
+                <h3 className="truncate font-display text-base font-bold text-white sm:text-lg">
+                  {activeProvince.spaceTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOverviewVideoOpen(false)}
+                aria-label="Đóng video tổng quát"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="aspect-video w-full bg-black">
+              {provinceVideoSource.kind === "youtube" ? (
+                <iframe
+                  src={provinceVideoSource.src}
+                  title={`Video tổng quát ${activeProvince.name}`}
+                  className="h-full w-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              ) : (
+                <video
+                  src={provinceVideoSource.src}
+                  poster={
+                    activeProvince.overviewPosterUrl ||
+                    getProvinceImage(activeProvince.id, activeProvince.heroImage)
+                  }
+                  controls
+                  autoPlay
+                  playsInline
+                  className="h-full w-full object-contain"
+                >
+                  Trình duyệt của bạn không hỗ trợ phát video.
+                </video>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

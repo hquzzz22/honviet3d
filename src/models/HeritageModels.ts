@@ -97,6 +97,8 @@ const ProvinceSchema = new Schema<ProvinceSpace>(
     questHint: { type: String, required: true },
     heroImage: { type: String, required: false },
     thumbImage: { type: String, required: false },
+    overviewVideoUrl: { type: String, required: false },
+    overviewPosterUrl: { type: String, required: false },
     objects: [ArtifactSchema],
   },
   { timestamps: true }

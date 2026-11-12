@@ -21,7 +21,7 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
   "gia-lai": {
     hero: "/images/landmarks/gia-lai.jpg",
     thumb: "/images/landmarks/gia-lai.jpg",
-    caption: "Không gian văn hóa Cồng chiêng & Múa xoang Tây Nguyên (Gia Lai)",
+    caption: "Không gian văn hóa tâm linh Lễ hội Chùa Ông Núi – Chùa Linh Phong (Gia Lai)",
   },
   "dak-lak": {
     hero: "/images/landmarks/dak-lak.jpg",
@@ -91,7 +91,7 @@ export function getArtifactPhoto(
   }
   if (
     artifactId.includes("trang-phuc") &&
-    (provinceId === "quang-ngai" || provinceId === "gia-lai")
+    provinceId === "quang-ngai"
   ) {
     return "/images/landmarks/xodang-costume.jpg";
   }

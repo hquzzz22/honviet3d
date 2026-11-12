@@ -66,28 +66,33 @@ export const DEFAULT_NODE_INTERACTIONS: Record<string, ArtifactInteraction> = {
     interactMessage: "Ánh lửa đêm hội bập bùng dưới chân cây nêu truyền thống của đồng bào Tây Nguyên.",
   },
 
-  // 2. Gia Lai
-  "gl-bo-cong-chieng": {
+  // 2. Gia Lai – Lễ hội Chùa Ông Núi (Chùa Linh Phong)
+  "gl-tin-nguong-phat-giao": {
     enabled: true,
-    shortLabel: "Cồng chiêng Gia Rai",
-    actionHint: "Chạm để gõ chiêng",
+    shortLabel: "Chuông chùa Linh Phong",
+    actionHint: "Chạm để thỉnh chuông",
     motion: "strike",
-    glyph: "gong",
+    glyph: "bell",
+    interactMessage:
+      "Tiếng chuông chùa Linh Phong ngân vang giữa sườn núi Bà, gửi gắm ước nguyện bình an và hướng thiện.",
   },
-  "gl-trong-truyen-thong": {
+  "gl-nghi-le-dang-huong": {
     enabled: true,
-    shortLabel: "Trống lớn H'gơr",
-    actionHint: "Chạm để đánh trống",
-    motion: "strike",
-    glyph: "drum",
-  },
-  "gl-vong-mua-xoang": {
-    enabled: true,
-    shortLabel: "Lửa hội Múa Xoang",
-    actionHint: "Chạm để thắp lửa xoang",
+    shortLabel: "Dâng hương Hang Tổ",
+    actionHint: "Chạm để dâng hương",
     motion: "light",
-    glyph: "bonfire",
-    interactMessage: "Vòng xoang nối nhịp bên ánh lửa nhà rông Gia Rai – Ba Na.",
+    glyph: "incense",
+    interactMessage:
+      "Nén tâm hương thành kính tưởng niệm Tổ sư – Thiền sư Lê Ban và các bậc tiền nhân khai sơn chùa Linh Phong.",
+  },
+  "gl-hanh-huong-dau-xuan": {
+    enabled: true,
+    shortLabel: "Hoa đăng đầu xuân",
+    actionHint: "Chạm để thắp đèn cầu an",
+    motion: "light",
+    glyph: "lantern",
+    interactMessage:
+      "Ánh đèn ước nguyện mùa lễ hội 24 – 25 tháng Giêng âm lịch cầu mong năm mới bình an, tốt đẹp.",
   },
 
   // 3. Đắk Lắk

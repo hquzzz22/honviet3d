@@ -9,7 +9,7 @@ export const CHARACTERS: CharacterProfile[] = [
     primaryColor: "#c93b2b",
     accentColor: "#e0b252",
     skinColor: "#d2996c",
-    bio: "Khoác trang phục thổ cẩm dệt tay truyền thống với hoa văn hình học đặc trưng. Đồng hành cùng bạn trong lễ mừng lúa mới Xơ Đăng, nhịp cồng chiêng Gia Lai và nhà dài Ê Đê.",
+    bio: "Khoác trang phục thổ cẩm dệt tay truyền thống với hoa văn hình học đặc trưng. Đồng hành cùng bạn trong lễ mừng lúa mới Xơ Đăng, hành hương Lễ hội Chùa Ông Núi (Gia Lai) và nhà dài Ê Đê.",
     ethicsNote:
       "Trang phục minh họa dựa trên tư liệu thổ cẩm truyền thống, không sử dụng tùy tiện các phù hiệu chỉ dành riêng cho già làng hoặc nghi thức thiêng.",
   },

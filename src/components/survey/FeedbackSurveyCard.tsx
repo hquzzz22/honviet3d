@@ -261,7 +261,7 @@ function SurveyFormBody({ compact = false, onSuccessClose }: FormProps) {
           maxLength={500}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          placeholder="Ví dụ: Mình rất thích phần gõ cồng chiêng ở Gia Lai, mong nhóm thêm nhiều câu đố hơn..."
+          placeholder="Ví dụ: Mình rất ấn tượng với không gian Lễ hội Chùa Ông Núi ở Gia Lai và phần gõ chiêng ở Đắk Lắk..."
           className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
         />
       </div>

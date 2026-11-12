@@ -16,10 +16,10 @@ export const BADGES: BadgeItem[] = [
   },
   {
     id: "badge-congchieng",
-    title: "Người Giữ Hồn Cồng Chiêng",
-    icon: "🔔",
+    title: "Hành Hương Lễ Hội & Đại Ngàn",
+    icon: "🪷",
     provinceId: "gia-lai",
-    desc: "Tìm hiểu cồng chiêng, múa xoang và không gian văn hóa Tây Nguyên (Gia Lai, Đắk Lắk, Lâm Đồng).",
+    desc: "Khám phá Lễ hội Chùa Ông Núi (Gia Lai) cùng không gian văn hóa cồng chiêng Tây Nguyên (Đắk Lắk, Lâm Đồng).",
   },
   {
     id: "badge-vigiam",
@@ -73,16 +73,16 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     province: "Gia Lai",
     badgeTarget: "badge-congchieng",
     question:
-      "Khi diễn tấu cồng chiêng và múa xoang tại sân nhà rông Tây Nguyên, đội hình vòng xoang thường di chuyển theo hướng nào quanh cây nêu?",
+      "Lễ hội Chùa Ông Núi (Chùa Linh Phong – Gia Lai) diễn ra vào thời gian nào hằng năm để người dân và du khách lễ Phật, dâng hương tưởng niệm Thiền sư Lê Ban và cầu bình an đầu xuân?",
     options: [
-      "Ngược chiều kim đồng hồ",
-      "Theo hàng dọc từ ngoài vào trong",
-      "Đứng yên tại một vị trí cố định",
-      "Di chuyển zích-zắc",
+      "Ngày 24 – 25 tháng Giêng âm lịch",
+      "Ngày 10 tháng Ba âm lịch",
+      "Ngày Rằm tháng Tám âm lịch",
+      "Ngày 23 tháng Chạp âm lịch",
     ],
     correctIndex: 0,
     explanation:
-      "Theo truyền thống của các dân tộc Tây Nguyên như Ba Na, Gia Rai, vòng múa xoang và đội cồng chiêng di chuyển thành vòng tròn ngược chiều kim đồng hồ quanh cây nêu hoặc đống lửa.",
+      "Vào ngày 24 – 25 tháng Giêng âm lịch hằng năm, người dân và du khách về Chùa Ông Núi (Chùa Linh Phong) lễ Phật, dâng hương tại chùa và Hang Tổ tưởng niệm Thiền sư Lê Ban, cầu bình an đầu xuân.",
   },
   {
     id: "q3",

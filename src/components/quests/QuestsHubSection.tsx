@@ -49,9 +49,9 @@ export function QuestsHubSection() {
       preset: "gong-xodang",
       subtitle:
         "[Đang phát mẫu thử]: Âm sắc hợp kim đồng ngân vang đa tầng của núi rừng Tây Nguyên...",
-      correct: "Hòa tấu Cồng chiêng Tây Nguyên (Quảng Ngãi, Gia Lai, Đắk Lắk, Lâm Đồng)",
+      correct: "Hòa tấu Cồng chiêng Tây Nguyên (Quảng Ngãi, Đắk Lắk, Lâm Đồng)",
       options: [
-        "Hòa tấu Cồng chiêng Tây Nguyên (Quảng Ngãi, Gia Lai, Đắk Lắk, Lâm Đồng)",
+        "Hòa tấu Cồng chiêng Tây Nguyên (Quảng Ngãi, Đắk Lắk, Lâm Đồng)",
         "Tiếng phách tre Hát Bài Chòi Đà Nẵng",
         "Khúc đàn tranh Nhã nhạc Cung đình Huế",
       ],

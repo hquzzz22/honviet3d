@@ -174,16 +174,16 @@ export const TAY_NGUYEN_PROVINCES: ProvinceSpace[] = [
     ],
   },
 
-  // 2. GIA LAI – KHÔNG GIAN VĂN HÓA CỒNG CHIÊNG VÀ MÚA XOANG
+  // 2. GIA LAI – LỄ HỘI CHÙA ÔNG NÚI (CHÙA LINH PHONG)
   {
     id: "gia-lai",
     order: 2,
     name: "Gia Lai",
-    subRegion: "Tây Nguyên (Cộng đồng Ba Na / Gia Rai)",
+    subRegion: "Gia Lai (Quần thể tâm linh Chùa Linh Phong – Núi Bà)",
     filterGroup: "tay-nguyen",
-    spaceTitle: "Không gian Văn hóa Cồng chiêng và Múa Xoang",
+    spaceTitle: "Lễ hội Chùa Ông Núi",
     communityNote:
-      "Phân biệt rõ đặc trưng văn hóa cộng đồng Ba Na và Gia Rai tại Gia Lai",
+      "Tôn trọng không gian tôn nghiêm nơi cửa Phật, giữ gìn nếp văn hóa hành hương thanh tịnh và tri ân các bậc tiền nhân khai sơn chùa Linh Phong",
     mapCoords: { x: 222, y: 348 },
     themeColors: {
       skyTop: "#141824",
@@ -191,151 +191,166 @@ export const TAY_NGUYEN_PROVINCES: ProvinceSpace[] = [
       ground: "#33291f",
       accent: "#f6d586",
     },
-    architectureType: "nha-rong-bana",
+    architectureType: "chua-linh-phong",
     coreValues: [
-      "Diễn tấu cồng chiêng",
-      "Nghệ thuật múa xoang",
-      "Dệt thổ cẩm",
-      "Điêu khắc gỗ dân gian",
-      "Kiến trúc Nhà Rông",
-      "Tinh thần cộng đồng",
+      "Tín ngưỡng Phật giáo cộng đồng",
+      "Nghi lễ dâng hương & tưởng niệm Tổ sư",
+      "Kiến trúc Phật giáo truyền thống",
+      "Huyền tích Ông Núi (Thiền sư Lê Ban)",
+      "Phong tục hành hương đầu xuân",
+      "Tượng Phật Thích Ca & Khu mộ tháp",
     ],
     summary:
-      "Bước vào buôn làng Tây Nguyên hùng vĩ dưới bóng nhà rông cao vút, lắng nghe dàn cồng chiêng đa âm sắc và hòa nhịp cùng vòng múa xoang cộng đồng.",
+      "Hành hương về không gian văn hóa tâm linh Lễ hội Chùa Ông Núi (Chùa Linh Phong) trên sườn núi Bà, tìm hiểu huyền tích Thiền sư Lê Ban, nghi lễ dâng hương Hang Tổ, kiến trúc cổ tự và tượng Phật Thích Ca ngồi cao 69 m.",
     questHint:
-      "Quan sát nhịp chiêng, tìm hiểu điệu múa xoang và ghép trình tự hoạt động văn hóa cộng đồng.",
+      "Khám phá trọn vẹn 7 điểm văn hóa – di sản của Lễ hội Chùa Ông Núi, huyền tích Thiền sư Lê Ban và phong tục hành hương ngày 24 – 25 tháng Giêng âm lịch.",
     objects: [
       {
-        id: "gl-bo-cong-chieng",
-        name: "Bộ Cồng Chiêng Gia Rai / Ba Na",
-        category: "music",
-        icon: "🔔",
-        pos: { x: 0.35, y: 0.6 },
-        visualType: "gong-set",
-        origin: "Di sản văn hóa phi vật thể đại diện của nhân loại (UNESCO 2005)",
+        id: "gl-tin-nguong-phat-giao",
+        name: "Tín ngưỡng Phật giáo trong đời sống cộng đồng",
+        category: "knowledge",
+        icon: "🪷",
+        pos: { x: 0.32, y: 0.58 },
+        visualType: "historical-relic",
+        origin:
+          "Đời sống tâm linh cư dân địa phương gắn với chùa Linh Phong (Chùa Ông Núi)",
         historyAndUse:
-          "Một dàn chiêng gồm chiêng có núm (cồng) giữ bè trầm và chiêng bằng giữ bè giai điệu, mỗi người đánh một chiếc tạo nên bản hòa tấu đa thanh độc đáo.",
+          "Trải qua hơn ba thế kỷ hình thành và phát triển trên sườn núi Bà, không gian thờ Phật tại chùa Linh Phong trở thành điểm tựa tinh thần, nuôi dưỡng nếp sống nhân ái, hiếu nghĩa trong cộng đồng.",
         culturalMeaning:
-          "Gắn bó với vòng đời con người từ lễ thổi tai khi mới sinh, lễ trưởng thành, mừng mùa cho đến lễ tiễn đưa.",
+          "Phản ánh đời sống tâm linh của người dân thông qua việc thờ Phật, hướng thiện, tìm kiếm sự bình an và gửi gắm những ước nguyện tốt đẹp trong cuộc sống.",
         festivalRole:
-          "Trái tim âm nhạc điều khiển nhịp bước chân của vòng múa xoang.",
-        soundPreset: "gong-xodang",
+          "Tâm điểm quy tụ lòng thành kính của người dân và du khách thập phương khi về lễ Phật, cầu quốc thái dân an.",
+        soundPreset: "imperial-bell",
         soundSubtitle:
-          "[Âm thanh tư liệu]: Hòa tấu cồng chiêng Tây Nguyên với bè trầm giữ nhịp và bè cao rộn rã.",
+          "[Âm thanh không gian]: Tiếng chuông chùa Linh Phong ngân vang thanh tịnh giữa sườn núi Bà.",
         sourceNote:
-          "Nguồn: Hồ sơ Không gian văn hóa Cồng chiêng Tây Nguyên – UNESCO.",
+          "Tư liệu Di tích Lịch sử – Văn hóa Chùa Linh Phong (Chùa Ông Núi).",
       },
       {
-        id: "gl-trong-truyen-thong",
-        name: "Trống lớn truyền thống (H'gơr)",
-        category: "music",
-        icon: "🥁",
-        pos: { x: 0.25, y: 0.66 },
-        visualType: "drum-ceremonial",
-        origin: "Nhạc cụ gõ giữ nhịp chủ đạo trong dàn chiêng Gia Lai",
+        id: "gl-nghi-le-dang-huong",
+        name: "Nghi lễ dâng hương và tưởng niệm Tổ sư",
+        category: "festival",
+        icon: "🕯️",
+        pos: { x: 0.44, y: 0.62 },
+        visualType: "historical-relic",
+        origin:
+          "Nghi thức truyền thống tại Chánh điện chùa Linh Phong và di tích Hang Tổ",
         historyAndUse:
-          "Tang trống khoét từ thân cây gỗ lớn nguyên khối, hai mặt bịt da trâu hoặc da bò, tạo âm trầm vang xa hàng cây số.",
+          "Hằng năm vào dịp húy kỵ Tổ sư Viên Minh (Thiền sư Lê Ban), chư tăng, Phật tử và nhân dân trang nghiêm cử hành lễ dâng hương, dâng lễ vật tại chùa và khu vực Hang Tổ trên núi.",
         culturalMeaning:
-          "Tiếng trống như nhịp tim của buôn làng, dẫn dắt và thống nhất tiết tấu cho cả đội chiêng hàng chục nghệ nhân.",
-        festivalRole: "Khởi nhịp và giữ phách chính trong các bài chiêng mừng hội.",
+          "Hoạt động dâng hương tại chùa và Hang Tổ thể hiện lòng thành kính, sự biết ơn đối với các bậc tiền nhân, đặc biệt là những vị thiền sư có công khai sơn và phát triển chốn thiền môn.",
+        festivalRole:
+          "Nghi thức cốt lõi mở đầu và xuyên suốt Lễ hội Chùa Ông Núi, giáo dục đạo lý 'Uống nước nhớ nguồn'.",
+        soundPreset: "imperial-bell",
+        soundSubtitle:
+          "[Âm thanh nghi lễ]: Tiếng chuông thỉnh trang nghiêm trong nghi thức dâng hương tưởng niệm Tổ sư.",
+        sourceNote:
+          "Tư liệu Lễ hội truyền thống Chùa Ông Núi – Chùa Linh Phong.",
+      },
+      {
+        id: "gl-kien-truc-phat-giao",
+        name: "Kiến trúc Phật giáo truyền thống",
+        category: "architecture",
+        icon: "🏯",
+        pos: { x: 0.5, y: 0.38 },
+        visualType: "imperial-palace",
+        origin:
+          "Quần thể kiến trúc cổ tự Linh Phong khởi dựng từ thời chúa Nguyễn (thế kỷ XVIII)",
+        historyAndUse:
+          "Khởi đầu từ thảo am nhỏ năm 1702, đến năm 1733 được sắc tứ danh hiệu 'Linh Phong Thiền Tự' với bố cục lưng tựa đỉnh núi Bà vững chãi, mặt hướng ra biển Đông thoáng đãng.",
+        culturalMeaning:
+          "Không gian chùa Linh Phong mang dấu ấn kiến trúc Phật giáo với chánh điện, mái ngói, hoa văn trang trí và các công trình thờ tự, thể hiện sự giao hòa giữa nghệ thuật kiến trúc và đời sống tín ngưỡng.",
+        festivalRole:
+          "Không gian hành lễ tôn nghiêm kết nối hài hòa cảnh quan núi non hùng vĩ với nghệ thuật kiến trúc truyền thống.",
+        soundPreset: "imperial-bell",
+        soundSubtitle:
+          "[Âm thanh không gian]: Tiếng chuông ngân hòa cùng gió núi qua mái ngói cổ tự Linh Phong.",
+        sourceNote:
+          "Hồ sơ Di tích Lịch sử – Văn hóa Quốc gia Chùa Linh Phong.",
+      },
+      {
+        id: "gl-huyen-tich-ong-nui",
+        name: "Huyền tích Ông Núi – Di sản ký ức dân gian",
+        category: "knowledge",
+        icon: "📜",
+        pos: { x: 0.68, y: 0.56 },
+        visualType: "scroll-book",
+        origin:
+          "Kho tàng truyện kể dân gian về Thiền sư Lê Ban (Tổ sư Viên Minh – Mộc Y Sơn Ông)",
+        historyAndUse:
+          "Tương truyền Thiền sư ẩn tu trong hang đá trên núi Bà, lấy vỏ cây làm y phục, ngày đêm tu tập, giúp đỡ dân lành và hái thảo dược trên núi cứu chữa người bệnh.",
+        culturalMeaning:
+          "Những câu chuyện về thiền sư Lê Ban, người sống tu hành nơi núi Bà, mặc áo bằng vỏ cây và hái thuốc chữa bệnh cứu người, được lưu truyền qua nhiều thế hệ, góp phần tạo nên bản sắc riêng của lễ hội.",
+        festivalRole:
+          "Mạch nguồn ký ức dân gian làm nên tên gọi thân thương 'Chùa Ông Núi' và sức sống bền bỉ của lễ hội.",
+        soundPreset: "pentatonic-flute",
+        soundSubtitle:
+          "[Âm thanh tư liệu]: Giai điệu trầm lắng gợi nhớ huyền tích Thiền sư Lê Ban nơi núi Bà.",
+        sourceNote:
+          "Tư liệu lịch sử Phật giáo & văn hóa dân gian về Thiền sư Lê Ban.",
+      },
+      {
+        id: "gl-hanh-huong-dau-xuan",
+        name: "Phong tục hành hương đầu xuân",
+        category: "festival",
+        icon: "🌸",
+        pos: { x: 0.25, y: 0.68 },
+        visualType: "palanquin",
+        origin:
+          "Sinh hoạt văn hóa lễ hội mùa xuân ngày 24 – 25 tháng Giêng âm lịch hằng năm",
+        historyAndUse:
+          "Hàng vạn người dân và du khách vượt qua những bậc đá rợp bóng cây rừng từ chân núi Bà lên chùa Linh Phong và Hang Tổ để vãn cảnh xuân, lễ Phật và tưởng nhớ công đức Ông Núi.",
+        culturalMeaning:
+          "Vào ngày 24 – 25 tháng Giêng âm lịch, người dân và du khách từ nhiều nơi về chùa lễ Phật, dâng hương, cầu bình an. Đây là nét sinh hoạt văn hóa tâm linh thể hiện truyền thống hướng về cội nguồn.",
+        festivalRole:
+          "Ngày hội lớn nhất trong năm tại quần thể Linh Phong, gắn kết cộng đồng trong không khí du xuân thanh tịnh.",
         soundPreset: "drum-festival",
         soundSubtitle:
-          "[Âm thanh nhạc cụ]: Tiếng trống H'gơr trầm hùng vang vọng giữa đại ngàn.",
-        sourceNote: "Tư liệu Bảo tàng tỉnh Gia Lai.",
-      },
-      {
-        id: "gl-tuong-go",
-        name: "Nghệ thuật Điêu khắc Tượng gỗ dân gian",
-        category: "craft",
-        icon: "🪵",
-        pos: { x: 0.78, y: 0.62 },
-        visualType: "wood-sculpture",
-        origin: "Nghệ thuật tạo hình gỗ bằng rìu và đục truyền thống",
-        historyAndUse:
-          "Các nghệ nhân dân gian chỉ dùng rìu và dao đẽo trực tiếp vào thân gỗ tròn để tạo nên những bức tượng giàu cảm xúc về đời sống thường ngày.",
-        culturalMeaning:
-          "Thể hiện nhãn quan nghệ thuật mộc mạc mà sâu sắc về con người, thiên nhiên và vũ trụ quan của cư dân bản địa.",
-        festivalRole:
-          "Được giới thiệu trong bối cảnh tôn trọng tuyệt đối không gian văn hóa cộng đồng.",
-        soundPreset: "craft-bamboo",
-        soundSubtitle:
-          "[Âm thanh chế tác]: Tiếng rìu đẽo gỗ mộc mạc của nghệ nhân điêu khắc dân gian.",
+          "[Âm thanh lễ hội]: Nhịp trống khai hội đầu xuân trên cung đường hành hương lên núi Bà.",
         sourceNote:
-          "Lưu ý đạo đức văn hóa: Trình bày tôn trọng bối cảnh văn hóa, chỉ giới thiệu giá trị điêu khắc tạo hình.",
+          "Tư liệu Lễ hội Chùa Ông Núi (24 – 25 tháng Giêng âm lịch).",
       },
       {
-        id: "gl-cay-neu",
-        name: "Cây nêu lễ hội",
-        category: "festival",
-        icon: "🎋",
-        pos: { x: 0.5, y: 0.56 },
-        visualType: "cay-neu",
-        origin: "Sân nhà rông cộng đồng Ba Na / Gia Rai",
-        historyAndUse:
-          "Chạm khắc và trang trí công phu bằng các dải hoa văn đen – đỏ – trắng cùng hình chim Kơ-túc.",
-        culturalMeaning:
-          "Điểm hội tụ tinh thần đoàn kết của cả buôn làng trong các dịp sinh hoạt lớn.",
-        festivalRole:
-          "Tâm điểm định vị không gian cho đội chiêng và vòng xoang di chuyển ngược chiều kim đồng hồ.",
-        soundPreset: "gong-xodang",
-        soundSubtitle:
-          "[Âm thanh lễ hội]: Không khí hội làng rộn ràng quanh cây nêu.",
-        sourceNote: "Tư liệu văn hóa dân gian Gia Lai.",
-      },
-      {
-        id: "gl-nha-rong",
-        name: "Nhà Rông Ba Na",
+        id: "gl-tuong-phat-thich-ca",
+        name: "Tượng Phật Thích Ca – Biểu tượng tâm linh",
         category: "architecture",
-        icon: "🏛️",
-        pos: { x: 0.5, y: 0.34 },
-        visualType: "nha-rong",
-        origin: "Kiến trúc biểu tượng của các buôn làng Bắc Tây Nguyên",
+        icon: "🙏",
+        pos: { x: 0.62, y: 0.34 },
+        visualType: "stone-stele",
+        origin:
+          "Công trình điêu khắc Phật giáo quy mô lớn trên sườn núi Bà (khánh thành năm 2017)",
         historyAndUse:
-          "Nổi bật với phần mái tranh cao vút, độ dốc lớn, hệ vì kèo gỗ chằng buộc khéo léo bằng dây mây chịu được gió bão cao nguyên.",
+          "Tượng Đức Phật Thích Ca Mâu Ni ngự trên tòa sen uy nghi giữa lưng chừng núi Bà, lưng tựa non cao, mắt hướng biển rộng; bên dưới chân tượng là trung tâm thuyết pháp và hành lang La Hán.",
         culturalMeaning:
-          "Niềm tự hào về kỹ thuật kiến trúc dân gian và sức mạnh hiệp lực của cộng đồng.",
+          "Tượng Phật Thích Ca ngồi có chiều cao khoảng 69 m, được khánh thành năm 2017. Công trình tọa lạc trên sườn núi Bà, trở thành điểm nhấn nổi bật của quần thể du lịch tâm linh Linh Phong.",
         festivalRole:
-          "Nơi hội tụ của già làng, nghệ nhân và toàn thể cộng đồng trong ngày lễ.",
-        soundPreset: "fire-crackle",
+          "Biểu tượng kiến trúc – tâm linh tiêu biểu đón bước chân du khách thập phương chiêm bái trong mùa lễ hội.",
+        soundPreset: "imperial-bell",
         soundSubtitle:
-          "[Âm thanh không gian]: Gió cao nguyên thổi qua mái nhà rông cao vút.",
-        sourceNote: "Mô hình 3D minh họa kiến trúc nhà rông Ba Na.",
+          "[Âm thanh chiêm bái]: Tiếng chuông ngân trầm mặc dưới đài sen Tượng Phật Thích Ca trên sườn núi Bà.",
+        sourceNote:
+          "Tư liệu Quần thể văn hóa – tâm linh Phật pháp Linh Phong.",
       },
       {
-        id: "gl-trang-phuc-tho-cam",
-        name: "Trang phục Thổ cẩm Gia Rai / Ba Na",
-        category: "costume",
-        icon: "👘",
-        pos: { x: 0.65, y: 0.72 },
-        visualType: "brocade-costume",
-        origin: "Khung dệt truyền thống của phụ nữ Tây Nguyên",
+        id: "gl-khu-mo-thap",
+        name: "Khu mộ tháp – Nơi tưởng niệm tiền nhân",
+        category: "architecture",
+        icon: "⛩️",
+        pos: { x: 0.76, y: 0.66 },
+        visualType: "stone-stele",
+        origin:
+          "Vườn tháp cổ trong khuôn viên chùa Linh Phong và lối đá dẫn về Hang Tổ",
         historyAndUse:
-          "Sử dụng kỹ thuật dệt cài hoa văn nổi trên nền chàm đen với sắc đỏ từ vỏ cây và vàng từ củ nghệ rừng.",
+          "Các bảo tháp cổ kính trầm mặc nằm ẩn mình dưới tán rừng núi Bà, nơi an trí và tưởng niệm chư vị Tổ sư, các bậc cao tăng kế đăng gìn giữ chùa qua nhiều thế kỷ.",
         culturalMeaning:
-          "Hoa văn đối xứng phản ánh trật tự hài hòa của vũ trụ và thiên nhiên.",
+          "Khu vực mộ tháp nằm trong không gian chùa và trên lối dẫn về Hang Tổ. Đây là nơi gắn với truyền thống tưởng niệm các bậc tu hành, thể hiện lòng tri ân đối với những người có công xây dựng và phát triển chốn thiền môn.",
         festivalRole:
-          "Tạo nên sắc màu rực rỡ, uyển chuyển trong vòng múa xoang.",
-        soundPreset: "loom-weave",
-        soundSubtitle: "[Âm thanh nghề dệt]: Tiếng khung dệt thổ cẩm đều đặn.",
-        sourceNote: "Tư liệu dệt thổ cẩm truyền thống.",
-      },
-      {
-        id: "gl-vong-mua-xoang",
-        name: "Vòng Múa Xoang cộng đồng",
-        category: "festival",
-        icon: "💃",
-        pos: { x: 0.52, y: 0.7 },
-        visualType: "dance-circle",
-        origin: "Nghệ thuật trình diễn tập thể gắn liền với cồng chiêng",
-        historyAndUse:
-          "Người tham gia nắm tay nhau hoặc nhịp nhàng nâng bàn tay, bước chân nhún nhảy theo nhịp chiêng tạo thành vòng tròn rộng lớn.",
-        culturalMeaning:
-          "Xóa nhòa khoảng cách, kết nối các thế hệ từ già làng đến em nhỏ trong niềm vui chung.",
-        festivalRole: "Hoạt động cộng đồng sôi nổi nhất trên sân lễ hội.",
-        soundPreset: "gong-xodang",
+          "Điểm dừng chân lắng đọng lòng thành kính và tri ân tiền nhân của khách hành hương trên lối về Hang Tổ.",
+        soundPreset: "water-stream",
         soundSubtitle:
-          "[Âm thanh diễn xướng]: Nhịp bước chân đều đặn hòa cùng tiếng chiêng múa xoang.",
-        sourceNote: "Hồ sơ Cồng chiêng & Múa xoang Tây Nguyên.",
+          "[Âm thanh thiên nhiên]: Tiếng suối khe và gió rừng tĩnh lặng bên lối đá cổ dẫn qua khu mộ tháp về Hang Tổ.",
+        sourceNote:
+          "Tư liệu Di tích Chùa Linh Phong & Hang Tổ – Núi Bà.",
       },
     ],
   },

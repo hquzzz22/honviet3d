@@ -16,10 +16,11 @@ const AUTO_WEATHER: Record<string, Resolved> = {
 function walkerKindsFor(provinceId: string | null): WalkerKind[] {
   switch (provinceId) {
     case "quang-ngai":
-    case "gia-lai":
     case "dak-lak":
     case "lam-dong":
       return ["gui"];
+    case "gia-lai":
+      return ["aodai", "ganh"];
     case "quang-tri":
     case "da-nang":
     case "khanh-hoa":

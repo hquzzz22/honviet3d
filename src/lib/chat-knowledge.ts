@@ -105,7 +105,7 @@ function findProvince(q: string, provinces: ProvinceSpace[]): ProvinceSpace | un
     "da-nang": ["da nang", "bai choi"],
     "khanh-hoa": ["khanh hoa", "ponagar", "thap ba", "nha trang", "cham"],
     "quang-ngai": ["quang ngai", "xo dang", "kon tum", "lua moi"],
-    "gia-lai": ["gia lai", "ba na", "gia rai", "mua xoang"],
+    "gia-lai": ["gia lai", "chua ong nui", "ong nui", "linh phong", "nui ba", "le ban", "hang to", "thich ca"],
     "dak-lak": ["dak lak", "dac lac", "e de", "nha dai", "buon ma thuot"],
     "lam-dong": ["lam dong", "k ho", "da lat", "churu"],
     "thanh-hoa": ["thanh hoa", "lam kinh", "lam son", "le loi"],

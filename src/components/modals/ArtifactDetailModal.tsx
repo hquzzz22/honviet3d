@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useHeritage } from "@/context/HeritageContext";
 import { SIX_VALUE_GROUPS } from "@/data/characters";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
@@ -24,6 +24,14 @@ export function ArtifactDetailModal() {
   const [showMoreDetails, setShowMoreDetails] = useState<boolean>(false);
   const [interactHits, setInteractHits] = useState<number>(0);
   const [interactLit, setInteractLit] = useState<boolean>(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const switchMediaMode = (nextMode: "video" | "photo") => {
+    if (nextMode === "photo" && videoRef.current && !videoRef.current.paused) {
+      videoRef.current.pause();
+    }
+    setViewMode(nextMode);
+  };
 
   useEffect(() => {
     // Chỉ mở sẵn video khi hiện vật đã có video tư liệu thật; ngược lại hiện ảnh thật
@@ -47,6 +55,9 @@ export function ArtifactDetailModal() {
 
   // Hủy đọc giọng nói khi unmount modal
   const handleClose = () => {
+    if (videoRef.current && !videoRef.current.paused) {
+      videoRef.current.pause();
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -134,79 +145,133 @@ export function ArtifactDetailModal() {
 
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12 md:gap-7">
             <div className="space-y-3 md:col-span-7">
-              <div className="group relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_16px_40px_rgba(0,0,0,0.38)]">
-                {videoSource && viewMode === "video" ? (
-                  <div className="relative h-full w-full bg-black">
-                    {videoSource.kind === "youtube" ? (
-                      <iframe
-                        src={videoSource.src}
-                        title={artifact.videoTitle || `Video về ${artifact.name}`}
-                        className="h-full w-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                      />
-                    ) : (
-                      <video
-                        src={videoSource.src}
-                        poster={photoUrl}
-                        controls
-                        preload="metadata"
-                        playsInline
-                        className="h-full w-full object-contain"
+              <div className="overflow-hidden rounded-2xl border border-white/12 bg-[#0b1119] shadow-[0_16px_40px_rgba(0,0,0,0.42)]">
+                {/* Thanh chuyển đổi Video / Hình ảnh tách biệt hoàn toàn phía trên — không đè lên khung hình hay thanh tua video */}
+                <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#101824] px-2.5 py-2 sm:px-3">
+                  <div
+                    role="tablist"
+                    aria-label="Chọn chế độ xem tư liệu"
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-slate-950/80 p-1"
+                  >
+                    {videoSource && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={viewMode === "video"}
+                        onClick={() => switchMediaMode("video")}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all duration-200 sm:px-3 sm:text-xs ${
+                          viewMode === "video"
+                            ? "bg-gradient-to-r from-amber-300 to-amber-400 text-slate-950 shadow-sm"
+                            : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                        }`}
                       >
-                        Trình duyệt của bạn không hỗ trợ phát video.
-                      </video>
+                        <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                        <span>Video tư liệu</span>
+                      </button>
                     )}
-                    <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-amber-100/20 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-100">
-                      <PlayCircle className="h-3.5 w-3.5" /> Video tư liệu
-                    </span>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={!videoSource || viewMode === "photo"}
+                      onClick={() => switchMediaMode("photo")}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all duration-200 sm:px-3 sm:text-xs ${
+                        !videoSource || viewMode === "photo"
+                          ? "bg-gradient-to-r from-amber-300 to-amber-400 text-slate-950 shadow-sm"
+                          : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                      }`}
+                    >
+                      <Camera className="h-3.5 w-3.5 shrink-0" />
+                      <span>Hình ảnh</span>
+                    </button>
                   </div>
-                ) : (
-                  <div className="relative h-full w-full cursor-zoom-in" onClick={() => setIsZoomOpen(true)}>
+
+                  {!videoSource || viewMode === "photo" ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsZoomOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:border-amber-300/50 hover:bg-amber-400/15 hover:text-amber-200 sm:px-3"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Phóng to</span>
+                    </button>
+                  ) : (
+                    <span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200 sm:inline-flex">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Tư liệu thực tế
+                    </span>
+                  )}
+                </div>
+
+                {/* Khung trình chiếu 16:9 với nền mờ nghệ thuật & hiệu ứng chuyển mượt 300ms */}
+                <div className="group relative aspect-video w-full overflow-hidden bg-[#070b10]">
+                  {/* Lớp phông nền mờ đồng điệu màu sắc hiện vật để xóa viền đen hai bên video/ảnh dọc */}
+                  <img
+                    src={photoUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-slate-950/35"
+                  />
+
+                  {/* Lớp Video tư liệu (giữ trạng thái tua khi chuyển qua lại với Hình ảnh) */}
+                  {videoSource && (
+                    <div
+                      className={`absolute inset-0 transition-all duration-300 ease-out ${
+                        viewMode === "video"
+                          ? "z-10 scale-100 opacity-100"
+                          : "pointer-events-none z-0 scale-[0.985] opacity-0"
+                      }`}
+                    >
+                      {videoSource.kind === "youtube" ? (
+                        viewMode === "video" ? (
+                          <iframe
+                            src={videoSource.src}
+                            title={artifact.videoTitle || `Video về ${artifact.name}`}
+                            className="relative z-10 h-full w-full"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowFullScreen
+                          />
+                        ) : null
+                      ) : (
+                        <video
+                          ref={videoRef}
+                          src={videoSource.src}
+                          poster={photoUrl}
+                          controls
+                          preload="metadata"
+                          playsInline
+                          className="relative z-10 h-full w-full object-contain"
+                        >
+                          Trình duyệt của bạn không hỗ trợ phát video.
+                        </video>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Lớp Hình ảnh hiện vật (chuyển mượt, bấm trực tiếp để phóng to) */}
+                  <div
+                    onClick={() => {
+                      if (!videoSource || viewMode === "photo") {
+                        setIsZoomOpen(true);
+                      }
+                    }}
+                    className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out ${
+                      !videoSource || viewMode === "photo"
+                        ? "z-10 scale-100 cursor-zoom-in opacity-100"
+                        : "pointer-events-none z-0 scale-[1.015] opacity-0"
+                    }`}
+                  >
                     <img
                       src={photoUrl}
                       alt={artifact.name}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="relative z-10 h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
                     />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsZoomOpen(true);
-                      }}
-                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[10px] font-medium text-white transition hover:bg-amber-400 hover:text-slate-950 sm:bottom-3 sm:right-3 sm:px-3 sm:py-1.5 sm:text-[11px]"
-                    >
-                      <Maximize2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Phóng to
-                    </button>
-                    {artifact.imageUrl && (
-                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-500/80 px-2 py-0.5 text-[9px] font-bold text-white shadow sm:left-3 sm:top-3 sm:px-2.5 sm:text-[10px]">
-                        ✓ Ảnh tư liệu
-                      </span>
-                    )}
                   </div>
-                )}
-                {!videoSource && (
-                  <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-200 sm:absolute sm:bottom-3 sm:left-3 sm:inline-flex">
-                    <PlayCircle className="h-3.5 w-3.5 text-amber-200" /> Video đang được cập nhật
-                  </span>
-                )}
-                {videoSource && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setViewMode((mode) => (mode === "video" ? "photo" : "video"))
-                    }
-                    className="absolute left-2.5 top-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[10px] font-bold text-white transition hover:bg-amber-400 hover:text-slate-950 sm:left-3 sm:top-3 sm:px-3 sm:py-1.5 sm:text-[11px]"
-                  >
-                    {viewMode === "video" ? (
-                      <Camera className="h-3.5 w-3.5" />
-                    ) : (
-                      <PlayCircle className="h-3.5 w-3.5" />
-                    )}
-                    {viewMode === "video" ? "Xem ảnh" : "Xem video"}
-                  </button>
-                )}
+                </div>
               </div>
 
               {/* Hàng nút tương tác âm thanh & thuyết minh giọng nói (1 hàng gọn trên cả di động) */}

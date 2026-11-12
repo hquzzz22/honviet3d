@@ -10,22 +10,12 @@ import {
   UserProgressModel,
   ValueGroupModel,
 } from "@/models/HeritageModels";
-import { PROVINCES } from "@/data/provinces";
-import { withDefaultNodeInteractions } from "@/lib/default-interactions";
 import {
   askOpenAIChat,
   invalidateOpenAIConfigCache,
   maskApiKey,
   resolveOpenAIConfig,
 } from "@/lib/openai-config";
-import { CHARACTERS, SIX_VALUE_GROUPS } from "@/data/characters";
-import {
-  BADGES,
-  BAI_CHOI_ROUNDS,
-  QUIZ_QUESTIONS,
-  SEQUENCE_CHALLENGES,
-  VI_GIAM_ROUNDS,
-} from "@/data/quests";
 
 export async function GET(req: NextRequest) {
   try {
@@ -283,28 +273,6 @@ export async function POST(req: NextRequest) {
       case "delete_progress": {
         const { sessionId } = payload;
         await UserProgressModel.deleteOne({ sessionId });
-        return NextResponse.json({ ok: true });
-      }
-
-      // 13. KHÔI PHỤC DỮ LIỆU GỐC KHKT (RESET SEED)
-      case "reset_seed": {
-        await Promise.all([
-          ProvinceModel.deleteMany({}),
-          CharacterModel.deleteMany({}),
-          ValueGroupModel.deleteMany({}),
-          QuestBundleModel.deleteMany({}),
-        ]);
-        await ProvinceModel.insertMany(withDefaultNodeInteractions(PROVINCES));
-        await CharacterModel.insertMany(CHARACTERS);
-        await ValueGroupModel.insertMany(SIX_VALUE_GROUPS);
-        await QuestBundleModel.create({
-          bundleKey: "main",
-          badges: BADGES,
-          quizBank: QUIZ_QUESTIONS,
-          baiChoiRounds: BAI_CHOI_ROUNDS,
-          viGiamRounds: VI_GIAM_ROUNDS,
-          sequenceChallenges: SEQUENCE_CHALLENGES,
-        });
         return NextResponse.json({ ok: true });
       }
 

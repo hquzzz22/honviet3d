@@ -885,20 +885,6 @@ export default function AdminDashboardPage() {
     fetchAdminData();
   };
 
-  const handleResetSeed = async () => {
-    if (
-      !window.confirm(
-        "Khôi phục toàn bộ 11 địa phương, 71 hiện vật, 4 nhân vật và bộ câu hỏi về dữ liệu gốc chuẩn tài liệu KHKT?"
-      )
-    )
-      return;
-    const result = await postAdminAction("reset_seed", {});
-    if (result.ok) {
-      showToast("Đã khôi phục dữ liệu gốc KHKT trong MongoDB thành công!");
-      fetchAdminData();
-    }
-  };
-
   // Flatten artifacts for the Artifacts management tab
   const allArtifacts = provinces.flatMap((prov) =>
     (prov.objects || []).map((obj) => ({ prov, obj }))
@@ -1148,13 +1134,6 @@ export default function AdminDashboardPage() {
                       className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5"
                     >
                       <Plus className="w-4 h-4" /> Thêm Hiện Vật Mới
-                    </button>
-
-                    <button
-                      onClick={handleResetSeed}
-                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-red-950/80 text-slate-300 hover:text-red-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Khôi phục dữ liệu gốc KHKT
                     </button>
                   </div>
                 </div>

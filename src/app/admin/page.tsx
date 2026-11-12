@@ -18,6 +18,7 @@ import {
   PROVINCE_LANDMARK_IMAGES,
   getArtifactPhoto,
   getProvinceImage,
+  getProvinceThumb,
 } from "@/lib/landmark-images";
 import { ARTIFACT_SLOTS_WITH_CARD } from "@/components/tour360/Panorama360Viewer";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
@@ -1710,9 +1711,11 @@ export default function AdminDashboardPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {provinces.map((prov) => {
-                    const thumb =
-                      PROVINCE_LANDMARK_IMAGES[prov.id]?.thumb ||
-                      "/images/landmarks/overview.jpg";
+                    const thumb = getProvinceThumb(
+                      prov.id,
+                      prov.thumbImage,
+                      prov.heroImage
+                    );
                     const interactiveCount = (prov.objects || []).filter((o) =>
                       Boolean(resolveArtifactInteraction(o))
                     ).length;

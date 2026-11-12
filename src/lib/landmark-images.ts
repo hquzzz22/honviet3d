@@ -59,8 +59,8 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
     caption: "Không gian Làng biển Cửa Tùng – Cửa Việt & Lễ hội Cầu ngư (Quảng Trị)",
   },
   "da-nang": {
-    hero: "/images/landmarks/da-nang.jpg",
-    thumb: "/images/landmarks/overview.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/Th%C3%A0nh%20ph%E1%BB%91%20%C4%90%C3%A0%20N%E1%BA%B5ng/%E1%BA%A3nh%20kh%C3%B4ng%20gian%20ngh%E1%BB%87%20thu%E1%BA%ADt%20b%C3%A0i%20ch%C3%B2i%20Trung%20B%E1%BB%99.jpg",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Th%C3%A0nh%20ph%E1%BB%91%20%C4%90%C3%A0%20N%E1%BA%B5ng/%E1%BA%A3nh%20kh%C3%B4ng%20gian%20ngh%E1%BB%87%20thu%E1%BA%ADt%20b%C3%A0i%20ch%C3%B2i%20Trung%20B%E1%BB%99.jpg",
     caption: "Không gian Hội Bài Chòi dân gian bên bờ sông Hàn (TP. Đà Nẵng)",
   },
   "khanh-hoa": {
@@ -75,6 +75,24 @@ export function getProvinceImage(provinceId: string, customHeroImage?: string): 
     return customHeroImage;
   }
   return (
+    PROVINCE_LANDMARK_IMAGES[provinceId]?.hero ||
+    "/images/landmarks/overview.jpg"
+  );
+}
+
+export function getProvinceThumb(
+  provinceId: string,
+  customThumbImage?: string,
+  customHeroImage?: string
+): string {
+  if (customThumbImage && customThumbImage.trim().length > 0) {
+    return customThumbImage;
+  }
+  if (customHeroImage && customHeroImage.trim().length > 0) {
+    return customHeroImage;
+  }
+  return (
+    PROVINCE_LANDMARK_IMAGES[provinceId]?.thumb ||
     PROVINCE_LANDMARK_IMAGES[provinceId]?.hero ||
     "/images/landmarks/overview.jpg"
   );

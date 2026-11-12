@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useHeritage } from "@/context/HeritageContext";
 import { ArrowRight, ChevronDown, ChevronUp, Compass, Globe, Sparkles } from "lucide-react";
-import { PROVINCE_LANDMARK_IMAGES } from "@/lib/landmark-images";
+import { PROVINCE_LANDMARK_IMAGES, getProvinceThumb } from "@/lib/landmark-images";
 
 export function HeroPortal() {
   const router = useRouter();
@@ -178,7 +178,7 @@ export function HeroPortal() {
               className="flex w-full items-center gap-3 rounded-2xl border border-dongson/25 bg-lacquer-900/90 p-2.5 text-left shadow-lg transition hover:border-dongson/60"
             >
               <img
-                src={PROVINCE_LANDMARK_IMAGES[p.id]?.thumb || "/images/landmarks/overview.jpg"}
+                src={getProvinceThumb(p.id, p.thumbImage, p.heroImage)}
                 alt={p.name}
                 loading="lazy"
                 className="h-16 w-20 shrink-0 rounded-xl border border-dongson/30 object-cover"
@@ -249,7 +249,7 @@ export function HeroPortal() {
                   </td>
                   <td className="px-4 py-2.5">
                     <img
-                      src={PROVINCE_LANDMARK_IMAGES[p.id]?.thumb || "/images/landmarks/overview.jpg"}
+                      src={getProvinceThumb(p.id, p.thumbImage, p.heroImage)}
                       alt={p.name}
                       className="h-14 w-24 rounded-lg border border-dongson/40 object-cover shadow"
                     />

@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useHeritage } from "@/context/HeritageContext";
-import { PROVINCE_LANDMARK_IMAGES } from "@/lib/landmark-images";
+import { getProvinceThumb } from "@/lib/landmark-images";
 import type { WeatherMode } from "@/components/scene/SceneAmbience";
 import { FeedbackSurveyModal } from "@/components/survey/FeedbackSurveyCard";
 
@@ -411,7 +411,7 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
                 }`}
               >
                 <img
-                  src={province.thumbImage || province.heroImage || PROVINCE_LANDMARK_IMAGES[province.id]?.thumb || "/images/landmarks/overview.jpg"}
+                  src={getProvinceThumb(province.id, province.thumbImage, province.heroImage)}
                   alt=""
                   className="absolute inset-0 h-full w-full object-cover opacity-70"
                 />
@@ -459,7 +459,7 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
                 }`}
               >
                 <img
-                  src={province.thumbImage || province.heroImage || PROVINCE_LANDMARK_IMAGES[province.id]?.thumb || "/images/landmarks/overview.jpg"}
+                  src={getProvinceThumb(province.id, province.thumbImage, province.heroImage)}
                   alt=""
                   className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-300 group-hover:scale-105"
                 />

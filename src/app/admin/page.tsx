@@ -660,7 +660,17 @@ export default function AdminDashboardPage() {
   // =========================================================================
   const openEditProvince = (prov: ProvinceSpace) => {
     setIsNewProvince(false);
-    setEditingProvince({ ...prov });
+    const resolvedHero = getProvinceImage(prov.id, prov.heroImage);
+    const resolvedThumb = getProvinceThumb(
+      prov.id,
+      prov.thumbImage,
+      resolvedHero
+    );
+    setEditingProvince({
+      ...prov,
+      heroImage: prov.heroImage || resolvedHero,
+      thumbImage: prov.thumbImage || resolvedThumb,
+    });
     setCoreValuesInput(prov.coreValues.join(", "));
   };
 
@@ -2750,6 +2760,27 @@ export default function AdminDashboardPage() {
                     />
                   </label>
                 </div>
+                {editingProvince.overviewPosterUrl && (
+                  <div className="mt-2 h-20 w-36 rounded-lg overflow-hidden border border-slate-700 relative">
+                    <img
+                      src={editingProvince.overviewPosterUrl}
+                      alt="Poster preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingProvince({
+                          ...editingProvince,
+                          overviewPosterUrl: "",
+                        })
+                      }
+                      className="absolute top-1 right-1 p-1 bg-black/70 text-white rounded text-[10px]"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 

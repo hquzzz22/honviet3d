@@ -444,7 +444,7 @@ export function Panorama360Viewer({
           )}
 
           {showInfoCard ? (
-            <div className="chat-pop fixed inset-x-3 bottom-[118px] z-40 max-h-[calc(100dvh-11rem)] space-y-3 overflow-y-auto rounded-[22px] border border-white/15 bg-[#101923]/95 p-3.5 text-white shadow-[0_18px_55px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-24 sm:z-30 sm:max-h-[calc(100vh-19rem)] sm:w-[min(370px,calc(100vw-2.5rem))] sm:space-y-3.5 sm:p-4 lg:top-28 xl:max-h-[calc(100vh-23rem)]">
+            <div className="chat-pop fixed inset-x-3 bottom-[118px] z-40 max-h-[calc(100dvh-11rem)] space-y-3 overflow-y-auto rounded-[22px] border border-white/15 bg-[#101923]/95 p-3.5 text-white shadow-[0_18px_55px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-24 sm:z-30 sm:max-h-[calc(100vh-16.5rem)] sm:w-[min(370px,calc(100vw-2.5rem))] sm:space-y-3 sm:p-4 lg:top-24">
               {/* Top Meta & Collapse Button */}
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex max-w-[calc(100%-2.25rem)] items-center gap-1.5 rounded-full border border-amber-200/20 bg-amber-200/[0.08] px-3 py-1 text-[9px] font-bold uppercase leading-snug tracking-[0.08em] text-amber-100 sm:py-1.5 sm:text-[10px]">
@@ -591,17 +591,29 @@ export function Panorama360Viewer({
               </div>
             </div>
           ) : (
-            /* Nút mở lại thẻ trên máy tính bảng / máy tính (>= 640px) */
-            <button
-              type="button"
-              onClick={() => setShowInfoCard(true)}
-              title="Hiện thẻ thông tin địa phương"
-              aria-label="Hiện thẻ thông tin địa phương"
-              className="fixed left-5 top-24 z-30 hidden items-center gap-2 rounded-xl border border-white/20 bg-slate-950/90 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:border-amber-200/40 hover:text-amber-100 sm:inline-flex lg:top-28"
-            >
-              <PanelLeftOpen className="h-4 w-4 text-amber-400" />
-              <span>Hiện thẻ {activeProvince.name}</span>
-            </button>
+            /* Nút mở lại thẻ & nút xem nhanh Video tổng quát trên máy tính bảng / máy tính (>= 640px) */
+            <div className="fixed left-5 top-24 z-30 hidden items-center gap-2 sm:flex lg:top-28">
+              <button
+                type="button"
+                onClick={() => setShowInfoCard(true)}
+                title="Hiện thẻ thông tin địa phương"
+                aria-label="Hiện thẻ thông tin địa phương"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-slate-950/90 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:border-amber-200/40 hover:text-amber-100"
+              >
+                <PanelLeftOpen className="h-4 w-4 text-amber-400" />
+                <span>Hiện thẻ {activeProvince.name}</span>
+              </button>
+              {provinceVideoSource && (
+                <button
+                  type="button"
+                  onClick={() => setOverviewVideoOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-950/85 px-3.5 py-2.5 text-xs font-bold text-emerald-200 shadow-xl backdrop-blur-xl transition hover:bg-emerald-500/25"
+                >
+                  <PlayCircle className="h-4 w-4 text-emerald-300" />
+                  <span>Xem Video Tổng Quát</span>
+                </button>
+              )}
+            </div>
           )}
         </>
       )}

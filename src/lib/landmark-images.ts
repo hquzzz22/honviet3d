@@ -14,13 +14,13 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
   }
 > = {
   "quang-ngai": {
-    hero: "/images/landmarks/quang-ngai.jpg",
-    thumb: "/images/landmarks/quang-ngai.jpg",
-    caption: "Không gian Nhà Rông & Lễ mừng lúa mới của người Xơ Đăng",
+    hero: "https://cdn.khamphahonviet.com/Video_/Qu%E1%BA%A3ng%20Ng%C3%A3i/H%C3%ACnh%20%E1%BA%A3nh%20QU%E1%BA%A3ng%20Ng%C3%A3i%20trong%20l%E1%BB%85%20h%E1%BB%99i%20L%C3%BAa%20M%E1%BB%9Bi.jpg",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Qu%E1%BA%A3ng%20Ng%C3%A3i/H%C3%ACnh%20%E1%BA%A3nh%20QU%E1%BA%A3ng%20Ng%C3%A3i%20trong%20l%E1%BB%85%20h%E1%BB%99i%20L%C3%BAa%20M%E1%BB%9Bi.jpg",
+    caption: "Không gian Nhà Rông & Lễ mừng lúa mới của người Xơ Đăng (Quảng Ngãi)",
   },
   "gia-lai": {
-    hero: "/images/landmarks/gia-lai.jpg",
-    thumb: "/images/landmarks/gia-lai.jpg",
+    hero: "https://cdn.khamphahonviet.com/honviet3d/images/chua-ong-nui-gia-lai.jpg",
+    thumb: "https://cdn.khamphahonviet.com/honviet3d/images/chua-ong-nui-gia-lai.jpg",
     caption: "Không gian văn hóa tâm linh Lễ hội Chùa Ông Núi – Chùa Linh Phong (Gia Lai)",
   },
   "dak-lak": {
@@ -64,8 +64,8 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
     caption: "Không gian Hội Bài Chòi dân gian bên bờ sông Hàn (TP. Đà Nẵng)",
   },
   "khanh-hoa": {
-    hero: "/images/landmarks/khanh-hoa.jpg",
-    thumb: "/images/landmarks/khanh-hoa.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/Kh%C3%A1nh%20H%C3%B2a/%E1%BA%A3nh%20l%E1%BB%85%20h%E1%BB%99i%20th%C3%A1p%20b%C3%A0%20Ponagar.webp",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Kh%C3%A1nh%20H%C3%B2a/%E1%BA%A3nh%20l%E1%BB%85%20h%E1%BB%99i%20th%C3%A1p%20b%C3%A0%20Ponagar.webp",
     caption: "Quần thể Di tích Quốc gia Đặc biệt Tháp Bà Ponagar (Khánh Hòa)",
   },
 };

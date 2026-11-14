@@ -34,28 +34,28 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
     caption: "Không gian văn hóa K’Ho, Mạ, Churu trên cao nguyên Lâm Đồng",
   },
   "thanh-hoa": {
-    hero: "/images/landmarks/thanh-hoa.jpg",
-    thumb: "/images/landmarks/thanh-hoa.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/Thanh%20H%C3%B3a/H%C3%ACnh%20%E1%BA%A3nh%20Thanh%20H%C3%B3a.jpg",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Thanh%20H%C3%B3a/H%C3%ACnh%20%E1%BA%A3nh%20Thanh%20H%C3%B3a.jpg",
     caption: "Khu di tích Quốc gia Đặc biệt Lam Kinh & Khởi nghĩa Lam Sơn (Thanh Hóa)",
   },
   "nghe-an": {
-    hero: "/images/landmarks/nghe-an.jpg",
-    thumb: "/images/landmarks/nghe-an.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/Ngh%E1%BB%87%20An/H%C3%ACnh%20%E1%BA%A3nh%20Ngh%E1%BB%87%20An.jpg",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Ngh%E1%BB%87%20An/H%C3%ACnh%20%E1%BA%A3nh%20Ngh%E1%BB%87%20An.jpg",
     caption: "Không gian Làng Sen & Dân ca Ví, Giặm Nghệ Tĩnh (Nghệ An)",
   },
   "ha-tinh": {
-    hero: "/images/landmarks/ha-tinh.jpg",
-    thumb: "/images/landmarks/ha-tinh.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/H%C3%A0%20T%C4%A9nh/%E1%BA%A3nh%20d%C3%A2n%20ca%20di%E1%BB%85n%20x%C6%B0%E1%BB%9Bng%20d%C3%A2n%20gian%20h%C3%A0%20t%C4%A9n.png",
+    thumb: "https://cdn.khamphahonviet.com/Video_/H%C3%A0%20T%C4%A9nh/%E1%BA%A3nh%20d%C3%A2n%20ca%20di%E1%BB%85n%20x%C6%B0%E1%BB%9Bng%20d%C3%A2n%20gian%20h%C3%A0%20t%C4%A9n.png",
     caption: "Không gian văn hóa Hồng La & Diễn xướng dân gian (Hà Tĩnh)",
   },
   "thanh-pho-hue": {
-    hero: "/images/landmarks/thanh-pho-hue.jpg",
-    thumb: "/images/landmarks/thanh-pho-hue.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/Th%C3%A0nh%20ph%E1%BB%91%20Hu%E1%BA%BF/%E1%BA%A3nh%20nh%C3%A3%20nh%E1%BA%A1c%20v%C3%A0%20l%E1%BB%85%20h%E1%BB%99i%20cung%20%C4%91%C3%ACnh%20hu%E1%BA%BF.jpg",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Th%C3%A0nh%20ph%E1%BB%91%20Hu%E1%BA%BF/%E1%BA%A3nh%20nh%C3%A3%20nh%E1%BA%A1c%20v%C3%A0%20l%E1%BB%85%20h%E1%BB%99i%20cung%20%C4%91%C3%ACnh%20hu%E1%BA%BF.jpg",
     caption: "Cổng Ngọ Môn – Đại Nội Huế & Không gian Nhã nhạc Cung đình",
   },
   "quang-tri": {
-    hero: "/images/landmarks/quang-tri.jpg",
-    thumb: "/images/landmarks/quang-tri.jpg",
+    hero: "https://cdn.khamphahonviet.com/Video_/Qu%E1%BA%A3ng%20Tr%E1%BB%8B/%E1%BA%A3nh%20kh%C3%B4ng%20gian%20v%C4%83n%20h%C3%B3a%20v%C3%A0%20l%E1%BB%85%20h%E1%BB%99i%20c%E1%BA%A7u%20ng%C6%B0.jpg",
+    thumb: "https://cdn.khamphahonviet.com/Video_/Qu%E1%BA%A3ng%20Tr%E1%BB%8B/%E1%BA%A3nh%20kh%C3%B4ng%20gian%20v%C4%83n%20h%C3%B3a%20v%C3%A0%20l%E1%BB%85%20h%E1%BB%99i%20c%E1%BA%A7u%20ng%C6%B0.jpg",
     caption: "Không gian Làng biển Cửa Tùng – Cửa Việt & Lễ hội Cầu ngư (Quảng Trị)",
   },
   "da-nang": {

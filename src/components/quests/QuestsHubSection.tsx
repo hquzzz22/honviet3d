@@ -29,6 +29,7 @@ import {
   Compass,
   Crown,
   HelpCircle,
+  Lock,
   LogIn,
   LogOut,
   Medal,
@@ -178,13 +179,14 @@ export function QuestsHubSection() {
     provinces,
     quizBank,
     score,
-    addScore,
     discoveredArtifacts,
     visitedProvinces,
     unlockedBadges,
     unlockBadge,
     solvedQuests: solved,
-    markQuestItemSolved: markSolved,
+    questAttempts,
+    recordQuestAttempt,
+    resetQuestBucket,
     learnerName,
     learnerUnit,
     learnerPublicId,
@@ -205,13 +207,8 @@ export function QuestsHubSection() {
   const [mode, setMode] = useState<QuestMode>("quiz");
 
   const [quizIdx, setQuizIdx] = useState(0);
-  const [selectedAns, setSelectedAns] = useState<number | null>(null);
-
   const [baiChoiIdx, setBaiChoiIdx] = useState(0);
-  const [pickedCard, setPickedCard] = useState<string | null>(null);
-
   const [viGiamIdx, setViGiamIdx] = useState(0);
-  const [viGiamAns, setViGiamAns] = useState<number | null>(null);
 
   const [seqIdx, setSeqIdx] = useState(0);
   const [seqOrder, setSeqOrder] = useState<number[]>(() =>
@@ -220,13 +217,9 @@ export function QuestsHubSection() {
       SEQUENCE_CHALLENGES[0]?.id || "seq-0"
     )
   );
-  const [seqCheckState, setSeqCheckState] = useState<
-    "idle" | "correct" | "wrong"
-  >("idle");
   const [seqShowHint, setSeqShowHint] = useState<boolean>(false);
 
   const [soundGuessIdx, setSoundGuessIdx] = useState(0);
-  const [soundGuessAns, setSoundGuessAns] = useState<string | null>(null);
 
   const [badgeCategoryFilter, setBadgeCategoryFilter] = useState<
     "all" | BadgeCategory
@@ -268,6 +261,60 @@ export function QuestsHubSection() {
   const currentSoundSample =
     SOUND_SAMPLES[soundGuessIdx % SOUND_SAMPLES.length];
 
+  // Tra cứu đáp án đã khóa (từ questAttempts hoặc fallback các câu đã giải đúng trước đó)
+  const getQuizChoice = (q: (typeof activeQuizList)[number]): number | null => {
+    if (!q) return null;
+    if (q.id in questAttempts.quiz) return questAttempts.quiz[q.id];
+    if (solved.quiz.includes(q.id)) return q.correctIndex;
+    return null;
+  };
+
+  const getBaiChoiChoice = (
+    r: (typeof BAI_CHOI_ROUNDS)[number]
+  ): string | null => {
+    if (r.id in questAttempts.baichoi) return questAttempts.baichoi[r.id];
+    if (solved.baichoi.includes(r.id)) return r.correctCard;
+    return null;
+  };
+
+  const getViGiamChoice = (
+    r: (typeof VI_GIAM_ROUNDS)[number]
+  ): number | null => {
+    if (r.id in questAttempts.vigiam) return questAttempts.vigiam[r.id];
+    if (solved.vigiam.includes(r.id)) return r.correctIndex;
+    return null;
+  };
+
+  const getSeqChoice = (
+    s: (typeof SEQUENCE_CHALLENGES)[number]
+  ): number[] | null => {
+    if (s.id in questAttempts.sequence) return questAttempts.sequence[s.id];
+    if (solved.sequence.includes(s.id)) return s.steps.map((_, i) => i);
+    return null;
+  };
+
+  const getSoundChoice = (
+    s: (typeof SOUND_SAMPLES)[number]
+  ): string | null => {
+    if (s.id in questAttempts.soundguess) return questAttempts.soundguess[s.id];
+    if (solved.soundguess.includes(s.id)) return s.correct;
+    return null;
+  };
+
+  const findNextIdx = <T,>(
+    currentIdx: number,
+    list: T[],
+    isLockedFn: (item: T) => boolean
+  ): number => {
+    const len = list.length;
+    if (len <= 1) return 0;
+    for (let offset = 1; offset <= len; offset++) {
+      const candidate = (currentIdx + offset) % len;
+      if (!isLockedFn(list[candidate])) return candidate;
+    }
+    return (currentIdx + 1) % len;
+  };
+
   // Khởi tạo thứ tự đảo ngẫu nhiên khi chuyển chủ đề Quy trình
   const selectSequenceTopic = (nextIdx: number) => {
     const normalized =
@@ -275,18 +322,75 @@ export function QuestsHubSection() {
       SEQUENCE_CHALLENGES.length;
     const target = SEQUENCE_CHALLENGES[normalized];
     setSeqIdx(normalized);
-    setSeqOrder(buildShuffledIndices(target.steps.length, target.id));
-    setSeqCheckState("idle");
+    const lockedOrder = getSeqChoice(target);
+    setSeqOrder(
+      lockedOrder || buildShuffledIndices(target.steps.length, target.id)
+    );
     setSeqShowHint(false);
   };
 
   const moveSeqItem = (pos: number, dir: -1 | 1) => {
+    if (getSeqChoice(currentSeq) !== null) return;
     const targetPos = pos + dir;
     if (targetPos < 0 || targetPos >= seqOrder.length) return;
     const copy = [...seqOrder];
     [copy[pos], copy[targetPos]] = [copy[targetPos], copy[pos]];
     setSeqOrder(copy);
-    setSeqCheckState("idle");
+  };
+
+  const renderExamOutcomeBanner = (
+    bucket: QuestMode,
+    modeTitle: string,
+    attemptedCount: number,
+    correctCount: number,
+    totalCount: number,
+    goalCount: number,
+    onResetView: () => void
+  ) => {
+    if (totalCount === 0 || attemptedCount < totalCount) return null;
+    const passed = correctCount >= goalCount;
+
+    if (passed) {
+      return (
+        <div className="rounded-xl border border-emerald-400/45 bg-emerald-500/15 p-3.5 text-xs text-emerald-100 leading-relaxed">
+          🎉 <strong>Hoàn thành hạng mục {modeTitle}!</strong> Bạn đã làm hết{" "}
+          <strong>
+            {totalCount}/{totalCount}
+          </strong>{" "}
+          câu và trả lời đúng{" "}
+          <strong>
+            {correctCount}/{totalCount}
+          </strong>{" "}
+          (đạt mục tiêu {goalCount} câu). Toàn bộ kết quả đã được khóa và lưu cố định vào hồ sơ.
+        </div>
+      );
+    }
+
+    return (
+      <div className="rounded-xl border border-amber-400/45 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="text-amber-100 leading-relaxed">
+          ⚠️ <strong>Chưa đạt chỉ tiêu mục {modeTitle}:</strong> Bạn đã trả lời hết{" "}
+          <strong>
+            {totalCount}/{totalCount}
+          </strong>{" "}
+          câu nhưng mới đúng{" "}
+          <strong className="text-rose-300">
+            {correctCount}/{totalCount}
+          </strong>{" "}
+          (cần tối thiểu <strong>{goalCount}</strong> câu đúng để vượt qua). Bạn có thể thi lại từ đầu!
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            resetQuestBucket(bucket);
+            onResetView();
+          }}
+          className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-3.5 py-2.5 shadow transition"
+        >
+          <RotateCcw className="w-3.5 h-3.5" /> Thi lại từ đầu
+        </button>
+      </div>
+    );
   };
 
   // Thống kê hiện vật theo vùng & nhóm để tính tiến độ từng huy hiệu
@@ -898,708 +1002,1082 @@ export function QuestsHubSection() {
           {/* Main Interactive Stage */}
           <div className="lg:col-span-8 bg-lacquer-900 border border-dongson/35 rounded-2xl p-4 sm:p-6 min-h-0 lg:min-h-[490px] flex flex-col justify-between">
             {/* ==================== MODE 1: QUIZ ==================== */}
-            {mode === "quiz" && currentQuiz && (
-              <div className="space-y-4 sm:space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-2.5 sm:px-3 py-1 rounded-full">
-                    Câu {(quizIdx % activeQuizList.length) + 1}/
-                    {activeQuizList.length} • {currentQuiz.province}
-                  </span>
-                  <span className="text-xs text-stone-300">
-                    Đã giải đúng:{" "}
-                    <strong className="text-emerald-300">
-                      {solved.quiz.length}/{activeQuizList.length}
-                    </strong>{" "}
-                    <span className="text-stone-500">
-                      (Mục tiêu: {quizGoal} câu)
-                    </span>
-                  </span>
-                </div>
+            {mode === "quiz" &&
+              currentQuiz &&
+              (() => {
+                const lockedAns = getQuizChoice(currentQuiz);
+                const quizAttemptedCount = activeQuizList.filter(
+                  (q) => getQuizChoice(q) !== null
+                ).length;
+                const quizRightCount = activeQuizList.filter(
+                  (q) => getQuizChoice(q) === q.correctIndex
+                ).length;
 
-                {/* Dãy chấm chuyển nhanh câu hỏi */}
-                <div className="flex flex-wrap gap-1.5">
-                  {activeQuizList.map((q, idx) => {
-                    const isDone = solved.quiz.includes(q.id);
-                    const isCurrent = idx === quizIdx % activeQuizList.length;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedAns(null);
-                          setQuizIdx(idx);
-                        }}
-                        className={`h-7 min-w-[28px] px-2 rounded-lg text-[11px] font-bold border transition ${
-                          isCurrent
-                            ? "bg-amber-400 text-slate-950 border-amber-300"
-                            : isDone
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                            : "bg-slate-950/60 text-stone-400 border-stone-800 hover:border-stone-600"
-                        }`}
-                        title={`${q.province}${isDone ? " (Đã trả lời đúng)" : ""}`}
-                      >
-                        {idx + 1}
-                        {isDone ? "✓" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <h3 className="font-display text-lg sm:text-2xl font-bold text-stone-100 leading-snug">
-                  {currentQuiz.question}
-                </h3>
-
-                <div className="space-y-2.5">
-                  {currentQuiz.options.map((opt, idx) => {
-                    const isPicked = selectedAns === idx;
-                    const isCorrect = idx === currentQuiz.correctIndex;
-                    let btnStyle =
-                      "bg-lacquer-800 border-stone-800 hover:border-dongson/50";
-                    if (selectedAns !== null) {
-                      if (isCorrect)
-                        btnStyle = "bg-jade/25 border-jade-light text-white";
-                      else if (isPicked)
-                        btnStyle = "bg-vermilion/25 border-vermilion-light";
-                    }
-
-                    return (
-                      <button
-                        key={idx}
-                        disabled={selectedAns !== null}
-                        onClick={() => {
-                          setSelectedAns(idx);
-                          if (idx === currentQuiz.correctIndex) {
-                            const { isFirstTime, nextCount } = markSolved(
-                              "quiz",
-                              currentQuiz.id
-                            );
-                            if (isFirstTime) addScore(20);
-                            if (currentQuiz.badgeTarget) {
-                              unlockBadge(currentQuiz.badgeTarget);
-                            }
-                            if (nextCount >= 6) {
-                              unlockBadge("badge-quiz-scholar");
-                            }
-                            playSoundWithSubtitle(
-                              "imperial-bell",
-                              isFirstTime
-                                ? "Chính xác! Bạn nhận thêm 20 điểm Người Giữ Hồn Di Sản."
-                                : "Chính xác! Câu này bạn đã chinh phục thành công trước đó."
-                            );
-                          }
-                        }}
-                        className={`w-full p-3.5 rounded-xl border text-left flex items-center gap-3 text-sm transition ${btnStyle}`}
-                      >
-                        <span className="w-7 h-7 rounded-lg bg-dongson text-lacquer-950 font-extrabold text-xs flex items-center justify-center shrink-0">
-                          {String.fromCharCode(65 + idx)}
+                return (
+                  <div className="space-y-4 sm:space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-2.5 sm:px-3 py-1 rounded-full">
+                          Câu {(quizIdx % activeQuizList.length) + 1}/
+                          {activeQuizList.length} • {currentQuiz.province}
                         </span>
-                        <span>{opt}</span>
+                        {lockedAns !== null && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-700 text-slate-300">
+                            <Lock className="w-3 h-3 text-amber-300" /> Đã khóa kết quả
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-stone-300">
+                        Đúng:{" "}
+                        <strong className="text-emerald-300">
+                          {quizRightCount}/{activeQuizList.length}
+                        </strong>{" "}
+                        <span className="text-stone-500">
+                          (Đã làm {quizAttemptedCount}/{activeQuizList.length} • Cần {quizGoal})
+                        </span>
+                      </span>
+                    </div>
+
+                    {/* Dãy chấm chuyển nhanh câu hỏi (Xanh ✓ = đúng, Đỏ ✗ = sai, Tối = chưa làm) */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeQuizList.map((q, idx) => {
+                        const ch = getQuizChoice(q);
+                        const isAttempted = ch !== null;
+                        const isRight = ch === q.correctIndex;
+                        const isCurrent =
+                          idx === quizIdx % activeQuizList.length;
+                        return (
+                          <button
+                            key={q.id}
+                            type="button"
+                            onClick={() => setQuizIdx(idx)}
+                            className={`h-7 min-w-[30px] px-2 rounded-lg text-[11px] font-bold border transition ${
+                              isCurrent
+                                ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                                : isAttempted
+                                ? isRight
+                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/45"
+                                  : "bg-rose-500/20 text-rose-300 border-rose-400/45"
+                                : "bg-slate-950/60 text-stone-400 border-stone-800 hover:border-stone-600"
+                            }`}
+                            title={`${q.province}${
+                              isAttempted
+                                ? isRight
+                                  ? " (Đã trả lời đúng)"
+                                  : " (Đã trả lời sai – Đã khóa)"
+                                : " (Chưa trả lời)"
+                            }`}
+                          >
+                            {idx + 1}
+                            {isAttempted ? (isRight ? "✓" : "✗") : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <h3 className="font-display text-lg sm:text-2xl font-bold text-stone-100 leading-snug">
+                      {currentQuiz.question}
+                    </h3>
+
+                    <div className="space-y-2.5">
+                      {currentQuiz.options.map((opt, idx) => {
+                        const isPicked = lockedAns === idx;
+                        const isCorrect = idx === currentQuiz.correctIndex;
+                        let btnStyle =
+                          "bg-lacquer-800 border-stone-800 hover:border-dongson/50";
+                        if (lockedAns !== null) {
+                          if (isCorrect) {
+                            btnStyle =
+                              "bg-jade/25 border-jade-light text-white cursor-default";
+                          } else if (isPicked) {
+                            btnStyle =
+                              "bg-vermilion/25 border-vermilion-light text-rose-100 cursor-default";
+                          } else {
+                            btnStyle =
+                              "bg-lacquer-800/60 border-stone-800/80 opacity-65 cursor-default";
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={lockedAns !== null}
+                            onClick={() => {
+                              const right = idx === currentQuiz.correctIndex;
+                              const { isFirstReward, correctCountInBucket } =
+                                recordQuestAttempt(
+                                  "quiz",
+                                  currentQuiz.id,
+                                  idx,
+                                  right,
+                                  20
+                                );
+                              if (right) {
+                                if (currentQuiz.badgeTarget) {
+                                  unlockBadge(currentQuiz.badgeTarget);
+                                }
+                                if (correctCountInBucket >= 6) {
+                                  unlockBadge("badge-quiz-scholar");
+                                }
+                                playSoundWithSubtitle(
+                                  "imperial-bell",
+                                  isFirstReward
+                                    ? "Chính xác! Bạn nhận thêm 20 điểm Người Giữ Hồn Di Sản."
+                                    : "Chính xác! Câu trả lời đúng đã được khóa vào kết quả."
+                                );
+                              }
+                            }}
+                            className={`w-full p-3.5 rounded-xl border text-left flex items-center justify-between gap-3 text-sm transition ${btnStyle}`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="w-7 h-7 rounded-lg bg-dongson text-lacquer-950 font-extrabold text-xs flex items-center justify-center shrink-0">
+                                {String.fromCharCode(65 + idx)}
+                              </span>
+                              <span>{opt}</span>
+                            </div>
+                            {lockedAns !== null && isPicked && (
+                              <span
+                                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  isCorrect
+                                    ? "bg-emerald-500/30 text-emerald-200"
+                                    : "bg-rose-500/30 text-rose-200"
+                                }`}
+                              >
+                                {isCorrect ? "Bạn chọn ✓" : "Bạn chọn ✗"}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {lockedAns !== null && (
+                      <div
+                        className={`p-4 rounded-xl border text-xs text-stone-200 leading-relaxed ${
+                          lockedAns === currentQuiz.correctIndex
+                            ? "bg-jade/10 border-jade/40"
+                            : "bg-vermilion/10 border-vermilion/35"
+                        }`}
+                      >
+                        <strong
+                          className={`block mb-1 ${
+                            lockedAns === currentQuiz.correctIndex
+                              ? "text-jade-light"
+                              : "text-amber-200"
+                          }`}
+                        >
+                          {lockedAns === currentQuiz.correctIndex
+                            ? "✓ Bạn đã trả lời ĐÚNG câu này (Đã khóa kết quả):"
+                            : `✗ Bạn đã chọn phương án ${String.fromCharCode(
+                                65 + lockedAns
+                              )} (Chưa đúng – Đáp án chuẩn là ${String.fromCharCode(
+                                65 + currentQuiz.correctIndex
+                              )}):`}
+                        </strong>
+                        {currentQuiz.explanation}
+                      </div>
+                    )}
+
+                    {renderExamOutcomeBanner(
+                      "quiz",
+                      "Trắc nghiệm",
+                      quizAttemptedCount,
+                      quizRightCount,
+                      activeQuizList.length,
+                      quizGoal,
+                      () => setQuizIdx(0)
+                    )}
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQuizIdx((i) =>
+                            findNextIdx(
+                              i,
+                              activeQuizList,
+                              (q) => getQuizChoice(q) !== null
+                            )
+                          )
+                        }
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
+                      >
+                        {quizAttemptedCount < activeQuizList.length
+                          ? "Câu chưa làm tiếp theo →"
+                          : "Xem câu kế tiếp →"}
                       </button>
-                    );
-                  })}
-                </div>
-
-                {selectedAns !== null && (
-                  <div className="p-4 rounded-xl bg-jade/10 border border-jade/40 text-xs text-stone-200 leading-relaxed">
-                    <strong className="text-jade-light block mb-1">
-                      {selectedAns === currentQuiz.correctIndex
-                        ? "✓ Chính xác! Kiến thức đã được ghi nhận vào tiến độ:"
-                        : "💡 Chưa đúng — Bạn xem gợi ý tư liệu rồi thử lại hoặc sang câu kế tiếp nhé:"}
-                    </strong>
-                    {currentQuiz.explanation}
+                    </div>
                   </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  {selectedAns !== null &&
-                  selectedAns !== currentQuiz.correctIndex ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAns(null)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-400/15 border border-amber-400/40 text-amber-200 hover:bg-amber-400/25 transition"
-                    >
-                      Chọn lại câu này
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedAns(null);
-                      setQuizIdx((i) => (i + 1) % activeQuizList.length);
-                    }}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
-                  >
-                    Câu tiếp theo →
-                  </button>
-                </div>
-              </div>
-            )}
+                );
+              })()}
 
             {/* ==================== MODE 2: BÀI CHÒI ĐÀ NẴNG ==================== */}
-            {mode === "baichoi" && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
-                      🎋 Hội Bài Chòi • Ván {(baiChoiIdx % BAI_CHOI_ROUNDS.length) + 1}/
-                      {BAI_CHOI_ROUNDS.length}
-                    </span>
-                    <span className="text-xs text-emerald-300 font-semibold">
-                      Đã thắng: {solved.baichoi.length}/{BAI_CHOI_ROUNDS.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      playSoundWithSubtitle(
-                        "baichoi-chant",
-                        `Anh Hiệu hô: ${currentBaiChoi.chant}`,
-                        "Nghệ thuật Bài Chòi Đà Nẵng"
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-dongson/20 border border-dongson text-dongson-light hover:bg-dongson/30 transition"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" /> Nghe tiếng phách & câu thai
-                  </button>
-                </div>
+            {mode === "baichoi" &&
+              (() => {
+                const lockedCard = getBaiChoiChoice(currentBaiChoi);
+                const bcAttemptedCount = BAI_CHOI_ROUNDS.filter(
+                  (r) => getBaiChoiChoice(r) !== null
+                ).length;
+                const bcRightCount = BAI_CHOI_ROUNDS.filter(
+                  (r) => getBaiChoiChoice(r) === r.correctCard
+                ).length;
 
-                <div className="flex gap-2">
-                  {BAI_CHOI_ROUNDS.map((r, idx) => {
-                    const done = solved.baichoi.includes(r.id);
-                    const active = idx === baiChoiIdx % BAI_CHOI_ROUNDS.length;
-                    return (
+                return (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
+                          🎋 Hội Bài Chòi • Ván{" "}
+                          {(baiChoiIdx % BAI_CHOI_ROUNDS.length) + 1}/
+                          {BAI_CHOI_ROUNDS.length}
+                        </span>
+                        {lockedCard !== null && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-700 text-slate-300">
+                            <Lock className="w-3 h-3 text-amber-300" /> Đã khóa ván này
+                          </span>
+                        )}
+                        <span className="text-xs text-emerald-300 font-semibold">
+                          Thắng: {bcRightCount}/{BAI_CHOI_ROUNDS.length}
+                        </span>
+                      </div>
                       <button
-                        key={r.id}
                         type="button"
-                        onClick={() => {
-                          setPickedCard(null);
-                          setBaiChoiIdx(idx);
-                        }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                          active
-                            ? "bg-amber-400 text-slate-950 border-amber-300"
-                            : done
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                            : "bg-slate-950/60 text-stone-400 border-stone-800"
-                        }`}
+                        onClick={() =>
+                          playSoundWithSubtitle(
+                            "baichoi-chant",
+                            `Anh Hiệu hô: ${currentBaiChoi.chant}`,
+                            "Nghệ thuật Bài Chòi Đà Nẵng"
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-dongson/20 border border-dongson text-dongson-light hover:bg-dongson/30 transition"
                       >
-                        Ván {idx + 1} {done ? "✓" : ""}
+                        <Volume2 className="w-3.5 h-3.5" /> Nghe tiếng phách & câu thai
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
 
-                <div className="p-4 rounded-xl bg-vermilion/10 border border-dongson/40 space-y-2">
-                  <div className="text-xs font-bold uppercase text-dongson">
-                    Anh Hiệu rút ống thẻ và hô câu thai:
-                  </div>
-                  <p className="font-display italic text-lg sm:text-xl text-dongson-light leading-relaxed">
-                    {currentBaiChoi.chant}
-                  </p>
-                  <p className="text-xs text-stone-300">
-                    💡 Gợi ý giải nghĩa: {currentBaiChoi.hint}
-                  </p>
-                </div>
+                    <div className="flex flex-wrap gap-2">
+                      {BAI_CHOI_ROUNDS.map((r, idx) => {
+                        const ch = getBaiChoiChoice(r);
+                        const isAttempted = ch !== null;
+                        const isRight = ch === r.correctCard;
+                        const active =
+                          idx === baiChoiIdx % BAI_CHOI_ROUNDS.length;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setBaiChoiIdx(idx)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                              active
+                                ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                                : isAttempted
+                                ? isRight
+                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/45"
+                                  : "bg-rose-500/20 text-rose-300 border-rose-400/45"
+                                : "bg-slate-950/60 text-stone-400 border-stone-800"
+                            }`}
+                          >
+                            Ván {idx + 1}{" "}
+                            {isAttempted ? (isRight ? "✓" : "✗") : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {currentBaiChoi.cards.map((c) => {
-                    const isPicked = pickedCard === c.name;
-                    const isWin =
-                      isPicked && c.name === currentBaiChoi.correctCard;
-                    return (
-                      <button
-                        key={c.name}
-                        type="button"
-                        onClick={() => {
-                          setPickedCard(c.name);
-                          if (c.name === currentBaiChoi.correctCard) {
-                            const { isFirstTime, nextCount } = markSolved(
-                              "baichoi",
-                              currentBaiChoi.id
-                            );
-                            if (isFirstTime) addScore(25);
-                            unlockBadge("badge-baichoi");
-                            if (nextCount >= BAI_CHOI_ROUNDS.length) {
-                              unlockBadge("badge-baichoi-master");
-                            }
-                            playSoundWithSubtitle(
-                              "baichoi-chant",
-                              `Tới rồi! Chòi bạn đã trúng quân bài "${c.name}"!`
-                            );
+                    <div className="p-4 rounded-xl bg-vermilion/10 border border-dongson/40 space-y-2">
+                      <div className="text-xs font-bold uppercase text-dongson">
+                        Anh Hiệu rút ống thẻ và hô câu thai:
+                      </div>
+                      <p className="font-display italic text-lg sm:text-xl text-dongson-light leading-relaxed">
+                        {currentBaiChoi.chant}
+                      </p>
+                      <p className="text-xs text-stone-300">
+                        💡 Gợi ý giải nghĩa: {currentBaiChoi.hint}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {currentBaiChoi.cards.map((c) => {
+                        const isPicked = lockedCard === c.name;
+                        const isCorrectCard =
+                          c.name === currentBaiChoi.correctCard;
+                        let cardCls =
+                          "bg-lacquer-800 border-dongson/40 hover:border-dongson-light hover:-translate-y-1";
+                        if (lockedCard !== null) {
+                          if (isCorrectCard) {
+                            cardCls =
+                              "bg-jade/25 border-jade-light cursor-default";
+                          } else if (isPicked) {
+                            cardCls =
+                              "bg-vermilion/25 border-vermilion-light cursor-default";
+                          } else {
+                            cardCls =
+                              "bg-lacquer-800/60 border-stone-800 opacity-60 cursor-default";
                           }
-                        }}
-                        className={`p-4 rounded-xl border-2 text-center transition hover:-translate-y-1 ${
-                          isWin
-                            ? "bg-jade/25 border-jade-light"
-                            : isPicked
-                            ? "bg-vermilion/25 border-vermilion-light"
-                            : "bg-lacquer-800 border-dongson/40 hover:border-dongson-light"
+                        }
+
+                        return (
+                          <button
+                            key={c.name}
+                            type="button"
+                            disabled={lockedCard !== null}
+                            onClick={() => {
+                              const win = c.name === currentBaiChoi.correctCard;
+                              const { correctCountInBucket } =
+                                recordQuestAttempt(
+                                  "baichoi",
+                                  currentBaiChoi.id,
+                                  c.name,
+                                  win,
+                                  25
+                                );
+                              if (win) {
+                                unlockBadge("badge-baichoi");
+                                if (
+                                  correctCountInBucket >= BAI_CHOI_ROUNDS.length
+                                ) {
+                                  unlockBadge("badge-baichoi-master");
+                                }
+                                playSoundWithSubtitle(
+                                  "baichoi-chant",
+                                  `Tới rồi! Chòi bạn đã trúng quân bài "${c.name}"!`
+                                );
+                              }
+                            }}
+                            className={`p-4 rounded-xl border-2 text-center transition ${cardCls}`}
+                          >
+                            <div className="text-3xl mb-1">{c.icon}</div>
+                            <div className="text-[10px] uppercase text-dongson font-bold">
+                              {c.pho}
+                            </div>
+                            <div className="font-display text-lg font-bold text-white">
+                              {c.name}
+                            </div>
+                            <div className="text-[11px] text-stone-400 mt-0.5">
+                              {c.desc}
+                            </div>
+                            {lockedCard !== null && isPicked && (
+                              <span
+                                className={`mt-1.5 inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  isCorrectCard
+                                    ? "bg-emerald-500/30 text-emerald-200"
+                                    : "bg-rose-500/30 text-rose-200"
+                                }`}
+                              >
+                                {isCorrectCard ? "Bạn chọn ✓" : "Bạn chọn ✗"}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {lockedCard !== null && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs text-stone-200 ${
+                          lockedCard === currentBaiChoi.correctCard
+                            ? "bg-jade/10 border-jade/40"
+                            : "bg-vermilion/10 border-vermilion/35"
                         }`}
                       >
-                        <div className="text-3xl mb-1">{c.icon}</div>
-                        <div className="text-[10px] uppercase text-dongson font-bold">
-                          {c.pho}
-                        </div>
-                        <div className="font-display text-lg font-bold text-white">
-                          {c.name}
-                        </div>
-                        <div className="text-[11px] text-stone-400 mt-0.5">
-                          {c.desc}
-                        </div>
+                        {lockedCard === currentBaiChoi.correctCard
+                          ? `🎉 Gõ mõ TỚI RỒI! Quân bài "${lockedCard}" khớp hoàn toàn với câu thai của Anh Hiệu (Đã khóa kết quả).`
+                          : `✗ Bạn đã rút quân "${lockedCard}" (Chưa trúng – Câu thai này ứng với quân bài "${currentBaiChoi.correctCard}").`}
+                      </div>
+                    )}
+
+                    {renderExamOutcomeBanner(
+                      "baichoi",
+                      "Hội Bài Chòi",
+                      bcAttemptedCount,
+                      bcRightCount,
+                      BAI_CHOI_ROUNDS.length,
+                      BAI_CHOI_ROUNDS.length,
+                      () => setBaiChoiIdx(0)
+                    )}
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBaiChoiIdx((i) =>
+                            findNextIdx(
+                              i,
+                              BAI_CHOI_ROUNDS,
+                              (r) => getBaiChoiChoice(r) !== null
+                            )
+                          )
+                        }
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
+                      >
+                        {bcAttemptedCount < BAI_CHOI_ROUNDS.length
+                          ? "Rút ống thẻ ván tiếp theo →"
+                          : "Xem ván kế tiếp →"}
                       </button>
-                    );
-                  })}
-                </div>
-
-                {pickedCard && (
-                  <div className="p-3.5 rounded-xl bg-jade/10 border border-jade/40 text-xs text-stone-200">
-                    {pickedCard === currentBaiChoi.correctCard
-                      ? `🎉 Gõ mõ TỚI RỒI! Quân bài "${pickedCard}" khớp hoàn toàn với câu thai của Anh Hiệu!`
-                      : `Chưa trúng rồi! Bạn hãy đọc kỹ gợi ý để chọn thẻ bài khớp với câu thai nhé.`}
+                    </div>
                   </div>
-                )}
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPickedCard(null);
-                      setBaiChoiIdx((i) => (i + 1) % BAI_CHOI_ROUNDS.length);
-                    }}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
-                  >
-                    Rút ống thẻ ván tiếp theo →
-                  </button>
-                </div>
-              </div>
-            )}
+                );
+              })()}
 
             {/* ==================== MODE 3: ĐỐI ĐÁP VÍ GIẶM ==================== */}
-            {mode === "vigiam" && (
-              <div className="space-y-4 sm:space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-2.5 sm:px-3 py-1 rounded-full">
-                      🎶 Đối đáp Ví, Giặm • Canh {(viGiamIdx % VI_GIAM_ROUNDS.length) + 1}/
-                      {VI_GIAM_ROUNDS.length}
-                    </span>
-                    <span className="text-xs text-emerald-300 font-semibold">
-                      Đã đối đúng: {solved.vigiam.length}/{VI_GIAM_ROUNDS.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      playSoundWithSubtitle(
-                        "vigiam-song",
-                        currentViGiam.artistCall,
-                        "Dân ca Ví, Giặm Nghệ Tĩnh"
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-dongson/20 border border-dongson text-dongson-light hover:bg-dongson/30 transition"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" /> Nghe làn điệu Ví, Giặm
-                  </button>
-                </div>
+            {mode === "vigiam" &&
+              (() => {
+                const lockedVg = getViGiamChoice(currentViGiam);
+                const vgAttemptedCount = VI_GIAM_ROUNDS.filter(
+                  (r) => getViGiamChoice(r) !== null
+                ).length;
+                const vgRightCount = VI_GIAM_ROUNDS.filter(
+                  (r) => getViGiamChoice(r) === r.correctIndex
+                ).length;
 
-                <div className="flex gap-2">
-                  {VI_GIAM_ROUNDS.map((r, idx) => {
-                    const done = solved.vigiam.includes(r.id);
-                    const active = idx === viGiamIdx % VI_GIAM_ROUNDS.length;
-                    return (
+                return (
+                  <div className="space-y-4 sm:space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-2.5 sm:px-3 py-1 rounded-full">
+                          🎶 Đối đáp Ví, Giặm • Canh{" "}
+                          {(viGiamIdx % VI_GIAM_ROUNDS.length) + 1}/
+                          {VI_GIAM_ROUNDS.length}
+                        </span>
+                        {lockedVg !== null && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-700 text-slate-300">
+                            <Lock className="w-3 h-3 text-amber-300" /> Đã khóa canh hát
+                          </span>
+                        )}
+                        <span className="text-xs text-emerald-300 font-semibold">
+                          Đúng: {vgRightCount}/{VI_GIAM_ROUNDS.length} (Cần 2)
+                        </span>
+                      </div>
                       <button
-                        key={r.id}
                         type="button"
-                        onClick={() => {
-                          setViGiamAns(null);
-                          setViGiamIdx(idx);
-                        }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                          active
-                            ? "bg-amber-400 text-slate-950 border-amber-300"
-                            : done
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                            : "bg-slate-950/60 text-stone-400 border-stone-800"
-                        }`}
-                      >
-                        Canh hát {idx + 1} {done ? "✓" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="text-xs text-stone-300">{currentViGiam.context}</p>
-
-                <div className="p-3.5 sm:p-4 rounded-r-xl bg-dongson/10 border-l-4 border-dongson font-display text-base sm:text-xl text-dongson-light whitespace-pre-line">
-                  {currentViGiam.artistCall}
-                </div>
-
-                <div className="space-y-2.5">
-                  {currentViGiam.options.map((opt, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setViGiamAns(idx);
-                        if (idx === currentViGiam.correctIndex) {
-                          const { isFirstTime, nextCount } = markSolved(
-                            "vigiam",
-                            currentViGiam.id
-                          );
-                          if (isFirstTime) addScore(25);
-                          if (nextCount >= 2) {
-                            unlockBadge("badge-vigiam");
-                          }
+                        onClick={() =>
                           playSoundWithSubtitle(
                             "vigiam-song",
-                            "Câu đối đáp chuẩn xác, đúng vần lưng Ví Giặm xứ Nghệ!"
-                          );
+                            currentViGiam.artistCall,
+                            "Dân ca Ví, Giặm Nghệ Tĩnh"
+                          )
                         }
-                      }}
-                      className={`w-full p-3.5 rounded-xl border text-left text-sm transition ${
-                        viGiamAns === idx
-                          ? idx === currentViGiam.correctIndex
-                            ? "bg-jade/25 border-jade-light"
-                            : "bg-vermilion/25 border-vermilion-light"
-                          : "bg-lacquer-800 border-stone-800 hover:border-dongson/40"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-dongson/20 border border-dongson text-dongson-light hover:bg-dongson/30 transition"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" /> Nghe làn điệu Ví, Giặm
+                      </button>
+                    </div>
 
-                {viGiamAns !== null && (
-                  <div className="p-3.5 rounded-xl bg-jade/10 border border-jade/40 text-xs text-stone-200 leading-relaxed">
-                    {currentViGiam.explanation}
+                    <div className="flex flex-wrap gap-2">
+                      {VI_GIAM_ROUNDS.map((r, idx) => {
+                        const ch = getViGiamChoice(r);
+                        const isAttempted = ch !== null;
+                        const isRight = ch === r.correctIndex;
+                        const active =
+                          idx === viGiamIdx % VI_GIAM_ROUNDS.length;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setViGiamIdx(idx)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                              active
+                                ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                                : isAttempted
+                                ? isRight
+                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/45"
+                                  : "bg-rose-500/20 text-rose-300 border-rose-400/45"
+                                : "bg-slate-950/60 text-stone-400 border-stone-800"
+                            }`}
+                          >
+                            Canh hát {idx + 1}{" "}
+                            {isAttempted ? (isRight ? "✓" : "✗") : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-xs text-stone-300">
+                      {currentViGiam.context}
+                    </p>
+
+                    <div className="p-3.5 sm:p-4 rounded-r-xl bg-dongson/10 border-l-4 border-dongson font-display text-base sm:text-xl text-dongson-light whitespace-pre-line">
+                      {currentViGiam.artistCall}
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {currentViGiam.options.map((opt, idx) => {
+                        const isPicked = lockedVg === idx;
+                        const isCorrect = idx === currentViGiam.correctIndex;
+                        let rowCls =
+                          "bg-lacquer-800 border-stone-800 hover:border-dongson/40";
+                        if (lockedVg !== null) {
+                          if (isCorrect) {
+                            rowCls =
+                              "bg-jade/25 border-jade-light text-white cursor-default";
+                          } else if (isPicked) {
+                            rowCls =
+                              "bg-vermilion/25 border-vermilion-light text-rose-100 cursor-default";
+                          } else {
+                            rowCls =
+                              "bg-lacquer-800/60 border-stone-800 opacity-65 cursor-default";
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={lockedVg !== null}
+                            onClick={() => {
+                              const right = idx === currentViGiam.correctIndex;
+                              const { correctCountInBucket } =
+                                recordQuestAttempt(
+                                  "vigiam",
+                                  currentViGiam.id,
+                                  idx,
+                                  right,
+                                  25
+                                );
+                              if (right) {
+                                if (correctCountInBucket >= 2) {
+                                  unlockBadge("badge-vigiam");
+                                }
+                                playSoundWithSubtitle(
+                                  "vigiam-song",
+                                  "Câu đối đáp chuẩn xác, đúng vần lưng Ví Giặm xứ Nghệ!"
+                                );
+                              }
+                            }}
+                            className={`w-full p-3.5 rounded-xl border text-left flex items-center justify-between gap-3 text-sm transition ${rowCls}`}
+                          >
+                            <span>{opt}</span>
+                            {lockedVg !== null && isPicked && (
+                              <span
+                                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  isCorrect
+                                    ? "bg-emerald-500/30 text-emerald-200"
+                                    : "bg-rose-500/30 text-rose-200"
+                                }`}
+                              >
+                                {isCorrect ? "Bạn chọn ✓" : "Bạn chọn ✗"}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {lockedVg !== null && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs text-stone-200 leading-relaxed ${
+                          lockedVg === currentViGiam.correctIndex
+                            ? "bg-jade/10 border-jade/40"
+                            : "bg-vermilion/10 border-vermilion/35"
+                        }`}
+                      >
+                        <strong className="block mb-1 text-amber-200">
+                          {lockedVg === currentViGiam.correctIndex
+                            ? "✓ Bạn đã đối đáp ĐÚNG canh hát này:"
+                            : "✗ Câu đối bạn chọn chưa khớp vần lưng – Giải thích chuẩn:"}
+                        </strong>
+                        {currentViGiam.explanation}
+                      </div>
+                    )}
+
+                    {renderExamOutcomeBanner(
+                      "vigiam",
+                      "Đối đáp Ví, Giặm",
+                      vgAttemptedCount,
+                      vgRightCount,
+                      VI_GIAM_ROUNDS.length,
+                      2,
+                      () => setViGiamIdx(0)
+                    )}
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViGiamIdx((i) =>
+                            findNextIdx(
+                              i,
+                              VI_GIAM_ROUNDS,
+                              (r) => getViGiamChoice(r) !== null
+                            )
+                          )
+                        }
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
+                      >
+                        {vgAttemptedCount < VI_GIAM_ROUNDS.length
+                          ? "Canh hát tiếp theo →"
+                          : "Xem canh hát kế tiếp →"}
+                      </button>
+                    </div>
                   </div>
-                )}
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViGiamAns(null);
-                      setViGiamIdx((i) => (i + 1) % VI_GIAM_ROUNDS.length);
-                    }}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
-                  >
-                    Canh hát tiếp theo →
-                  </button>
-                </div>
-              </div>
-            )}
+                );
+              })()}
 
             {/* ==================== MODE 4: SẮP XẾP QUY TRÌNH & LỊCH SỬ ==================== */}
-            {mode === "sequence" && (
-              <div className="space-y-4 sm:space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
-                    ⏳ Sắp xếp Quy trình ({(seqIdx % SEQUENCE_CHALLENGES.length) + 1}/
-                    {SEQUENCE_CHALLENGES.length})
-                  </span>
-                  <span className="text-xs text-emerald-300 font-semibold">
-                    Đã xếp đúng: {solved.sequence.length}/
-                    {SEQUENCE_CHALLENGES.length} chủ đề
-                  </span>
-                </div>
+            {mode === "sequence" &&
+              (() => {
+                const lockedOrder = getSeqChoice(currentSeq);
+                const displayOrder = lockedOrder || seqOrder;
+                const isSeqRight =
+                  lockedOrder !== null &&
+                  lockedOrder.every((origIdx, posIdx) => origIdx === posIdx);
+                const seqAttemptedCount = SEQUENCE_CHALLENGES.filter(
+                  (s) => getSeqChoice(s) !== null
+                ).length;
+                const seqRightCount = SEQUENCE_CHALLENGES.filter((s) => {
+                  const ch = getSeqChoice(s);
+                  return ch !== null && ch.every((o, p) => o === p);
+                }).length;
 
-                <div className="flex flex-wrap gap-2">
-                  {SEQUENCE_CHALLENGES.map((seq, idx) => {
-                    const done = solved.sequence.includes(seq.id);
-                    const active =
-                      idx === seqIdx % SEQUENCE_CHALLENGES.length;
-                    return (
-                      <button
-                        key={seq.id}
-                        type="button"
-                        onClick={() => selectSequenceTopic(idx)}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                          active
-                            ? "bg-amber-400 text-slate-950 border-amber-300"
-                            : done
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                            : "bg-slate-950/60 text-stone-400 border-stone-800"
+                return (
+                  <div className="space-y-4 sm:space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
+                          ⏳ Sắp xếp Quy trình (
+                          {(seqIdx % SEQUENCE_CHALLENGES.length) + 1}/
+                          {SEQUENCE_CHALLENGES.length})
+                        </span>
+                        {lockedOrder !== null && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-700 text-slate-300">
+                            <Lock className="w-3 h-3 text-amber-300" /> Đã khóa chủ đề
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-emerald-300 font-semibold">
+                        Xếp đúng: {seqRightCount}/{SEQUENCE_CHALLENGES.length} (Cần 2)
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {SEQUENCE_CHALLENGES.map((seq, idx) => {
+                        const ch = getSeqChoice(seq);
+                        const isAttempted = ch !== null;
+                        const isRight =
+                          ch !== null && ch.every((o, p) => o === p);
+                        const active =
+                          idx === seqIdx % SEQUENCE_CHALLENGES.length;
+                        return (
+                          <button
+                            key={seq.id}
+                            type="button"
+                            onClick={() => selectSequenceTopic(idx)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                              active
+                                ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                                : isAttempted
+                                ? isRight
+                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/45"
+                                  : "bg-rose-500/20 text-rose-300 border-rose-400/45"
+                                : "bg-slate-950/60 text-stone-400 border-stone-800"
+                            }`}
+                          >
+                            Chủ đề {idx + 1}{" "}
+                            {isAttempted ? (isRight ? "✓" : "✗") : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div>
+                      <h3 className="font-display text-lg sm:text-2xl font-bold text-dongson-light">
+                        {currentSeq.title}
+                      </h3>
+                      <p className="text-xs text-stone-400 mt-1">
+                        {lockedOrder === null ? (
+                          <>
+                            Dùng nút{" "}
+                            <strong className="text-stone-200">
+                              ↑ Lên / ↓ Xuống
+                            </strong>{" "}
+                            để xếp đúng thứ tự từ Bước 1 đến Bước{" "}
+                            {currentSeq.steps.length}, sau đó bấm{" "}
+                            <strong className="text-amber-200">
+                              Chốt & Kiểm tra trình tự
+                            </strong>{" "}
+                            (mỗi chủ đề chốt 1 lần).
+                          </>
+                        ) : (
+                          "Chủ đề này đã được chốt kết quả. Bạn có thể xem lại thứ tự bên dưới:"
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {displayOrder.map((stepOriginalIdx, positionIdx) => {
+                        const rawText = stripLeadingStepNumber(
+                          currentSeq.steps[stepOriginalIdx] || ""
+                        );
+                        const isPositionCorrect =
+                          stepOriginalIdx === positionIdx;
+
+                        let rowClass = "bg-lacquer-800 border-dongson/30";
+                        if (lockedOrder !== null) {
+                          rowClass = isPositionCorrect
+                            ? "bg-jade/20 border-jade-light"
+                            : "bg-vermilion/20 border-vermilion-light";
+                        }
+
+                        return (
+                          <div
+                            key={`${currentSeq.id}-${stepOriginalIdx}`}
+                            className={`p-3 sm:p-3.5 rounded-xl border flex items-center justify-between gap-3 text-xs sm:text-sm text-stone-100 transition ${rowClass}`}
+                          >
+                            <div className="flex items-start sm:items-center gap-3 min-w-0">
+                              <span className="px-2.5 py-1 rounded-lg bg-dongson text-lacquer-950 font-extrabold text-xs shrink-0">
+                                Vị trí {positionIdx + 1}
+                              </span>
+                              <span className="leading-relaxed">{rawText}</span>
+                            </div>
+
+                            {lockedOrder === null ? (
+                              <div className="flex flex-col sm:flex-row gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={positionIdx === 0}
+                                  onClick={() => moveSeqItem(positionIdx, -1)}
+                                  className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-stone-200 hover:border-amber-300 disabled:opacity-30 transition"
+                                  title="Đưa lên trên"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    positionIdx === displayOrder.length - 1
+                                  }
+                                  onClick={() => moveSeqItem(positionIdx, 1)}
+                                  className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-stone-200 hover:border-amber-300 disabled:opacity-30 transition"
+                                  title="Đưa xuống dưới"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <span
+                                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  isPositionCorrect
+                                    ? "bg-emerald-500/30 text-emerald-200"
+                                    : "bg-rose-500/30 text-rose-200"
+                                }`}
+                              >
+                                {isPositionCorrect
+                                  ? "Đúng chỗ ✓"
+                                  : `Đúng là Bước ${stepOriginalIdx + 1}`}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {lockedOrder === null && seqShowHint && (
+                      <div className="p-3 rounded-xl bg-amber-400/10 border border-amber-400/35 text-xs text-amber-100">
+                        💡 <strong>Gợi ý Bước 1 mở đầu:</strong> “
+                        {stripLeadingStepNumber(currentSeq.steps[0])}”
+                      </div>
+                    )}
+
+                    {lockedOrder !== null && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs leading-relaxed ${
+                          isSeqRight
+                            ? "bg-jade/15 border-jade/40 text-jade-light font-semibold"
+                            : "bg-vermilion/10 border-vermilion/35 text-stone-200"
                         }`}
                       >
-                        Chủ đề {idx + 1} {done ? "✓" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div>
-                  <h3 className="font-display text-lg sm:text-2xl font-bold text-dongson-light">
-                    {currentSeq.title}
-                  </h3>
-                  <p className="text-xs text-stone-400 mt-1">
-                    Các bước dưới đây đang bị xáo trộn. Bạn hãy bấm mũi tên{" "}
-                    <strong className="text-stone-200">↑ Lên / ↓ Xuống</strong>{" "}
-                    để xếp đúng thứ tự từ Bước 1 đến Bước{" "}
-                    {currentSeq.steps.length}, sau đó bấm{" "}
-                    <strong className="text-amber-200">Kiểm tra trình tự</strong>!
-                  </p>
-                </div>
-
-                <div className="space-y-2.5">
-                  {seqOrder.map((stepOriginalIdx, positionIdx) => {
-                    const rawText = stripLeadingStepNumber(
-                      currentSeq.steps[stepOriginalIdx] || ""
-                    );
-                    const isPositionCorrect = stepOriginalIdx === positionIdx;
-
-                    let rowClass = "bg-lacquer-800 border-dongson/30";
-                    if (seqCheckState === "correct") {
-                      rowClass = "bg-jade/20 border-jade-light";
-                    } else if (seqCheckState === "wrong") {
-                      rowClass = isPositionCorrect
-                        ? "bg-jade/15 border-jade/60"
-                        : "bg-vermilion/15 border-vermilion-light/70";
-                    }
-
-                    return (
-                      <div
-                        key={`${currentSeq.id}-${stepOriginalIdx}`}
-                        className={`p-3 sm:p-3.5 rounded-xl border flex items-center justify-between gap-3 text-xs sm:text-sm text-stone-100 transition ${rowClass}`}
-                      >
-                        <div className="flex items-start sm:items-center gap-3 min-w-0">
-                          <span className="px-2.5 py-1 rounded-lg bg-dongson text-lacquer-950 font-extrabold text-xs shrink-0">
-                            Vị trí {positionIdx + 1}
-                          </span>
-                          <span className="leading-relaxed">{rawText}</span>
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={positionIdx === 0}
-                            onClick={() => moveSeqItem(positionIdx, -1)}
-                            className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-stone-200 hover:border-amber-300 disabled:opacity-30 transition"
-                            title="Đưa lên trên"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={positionIdx === seqOrder.length - 1}
-                            onClick={() => moveSeqItem(positionIdx, 1)}
-                            className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-stone-200 hover:border-amber-300 disabled:opacity-30 transition"
-                            title="Đưa xuống dưới"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                        {isSeqRight ? (
+                          <>
+                            🎉 Chính xác tuyệt đối! Bạn đã nắm vững trình tự chuẩn mực của{" "}
+                            {currentSeq.title} (Đã khóa kết quả).
+                          </>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <strong className="text-amber-200 block">
+                              ✗ Thứ tự bạn chốt chưa hoàn toàn khớp – Trình tự chuẩn từ 1 đến{" "}
+                              {currentSeq.steps.length} là:
+                            </strong>
+                            {currentSeq.steps.map((st, i) => (
+                              <div key={i} className="text-stone-300">
+                                <strong>Bước {i + 1}:</strong>{" "}
+                                {stripLeadingStepNumber(st)}
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
 
-                {seqShowHint && (
-                  <div className="p-3 rounded-xl bg-amber-400/10 border border-amber-400/35 text-xs text-amber-100">
-                    💡 <strong>Gợi ý Bước 1 mở đầu:</strong> “
-                    {stripLeadingStepNumber(currentSeq.steps[0])}”
-                  </div>
-                )}
-
-                {seqCheckState === "correct" && (
-                  <div className="p-3.5 rounded-xl bg-jade/15 border border-jade/40 text-xs text-jade-light font-semibold">
-                    🎉 Chính xác tuyệt đối! Bạn đã nắm vững trình tự chuẩn mực của{" "}
-                    {currentSeq.title}.
-                  </div>
-                )}
-
-                {seqCheckState === "wrong" && (
-                  <div className="p-3.5 rounded-xl bg-vermilion/15 border border-vermilion/40 text-xs text-rose-200">
-                    Các dòng viền đỏ chưa đúng vị trí thời gian (dòng viền xanh đã đúng chỗ). Bạn bấm ↑ / ↓ điều chỉnh lại rồi kiểm tra tiếp nhé!
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const isAllRight = seqOrder.every(
-                          (origIdx, posIdx) => origIdx === posIdx
-                        );
-                        if (isAllRight) {
-                          setSeqCheckState("correct");
-                          const { isFirstTime, nextCount } = markSolved(
-                            "sequence",
-                            currentSeq.id
-                          );
-                          if (isFirstTime) addScore(30);
-                          if (nextCount >= 2) {
-                            unlockBadge("badge-sequence");
-                          }
-                          playSoundWithSubtitle(
-                            "gong-xodang",
-                            `Xuất sắc! Đã sắp xếp đúng: ${currentSeq.title}`
-                          );
-                        } else {
-                          setSeqCheckState("wrong");
-                        }
-                      }}
-                      className="px-4 py-2.5 rounded-xl font-bold text-xs bg-dongson text-lacquer-950 hover:brightness-110 transition"
-                    >
-                      ✓ Kiểm tra trình tự (+30 điểm)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSeqShowHint((v) => !v)}
-                      className="px-3 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-stone-300 hover:text-white transition"
-                    >
-                      💡 Gợi ý bước đầu
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
+                    {renderExamOutcomeBanner(
+                      "sequence",
+                      "Sắp xếp Quy trình",
+                      seqAttemptedCount,
+                      seqRightCount,
+                      SEQUENCE_CHALLENGES.length,
+                      2,
+                      () => {
+                        const first = SEQUENCE_CHALLENGES[0];
+                        setSeqIdx(0);
                         setSeqOrder(
-                          buildShuffledIndices(
-                            currentSeq.steps.length,
-                            `${currentSeq.id}-${Date.now()}`
-                          )
+                          buildShuffledIndices(first.steps.length, first.id)
                         );
-                        setSeqCheckState("idle");
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-stone-300 hover:text-white transition"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Xáo lại
-                    </button>
-                  </div>
+                      }
+                    )}
 
-                  <button
-                    type="button"
-                    onClick={() => selectSequenceTopic(seqIdx + 1)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-dongson hover:text-lacquer-950 transition"
-                  >
-                    Chủ đề tiếp theo →
-                  </button>
-                </div>
-              </div>
-            )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      {lockedOrder === null ? (
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const isAllRight = seqOrder.every(
+                                (origIdx, posIdx) => origIdx === posIdx
+                              );
+                              const { correctCountInBucket } =
+                                recordQuestAttempt(
+                                  "sequence",
+                                  currentSeq.id,
+                                  [...seqOrder],
+                                  isAllRight,
+                                  30
+                                );
+                              if (isAllRight) {
+                                if (correctCountInBucket >= 2) {
+                                  unlockBadge("badge-sequence");
+                                }
+                                playSoundWithSubtitle(
+                                  "gong-xodang",
+                                  `Xuất sắc! Đã sắp xếp đúng: ${currentSeq.title}`
+                                );
+                              }
+                            }}
+                            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-dongson text-lacquer-950 hover:brightness-110 transition"
+                          >
+                            ✓ Chốt & Kiểm tra trình tự (+30 điểm)
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSeqShowHint((v) => !v)}
+                            className="px-3 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-stone-300 hover:text-white transition"
+                          >
+                            💡 Gợi ý bước đầu
+                          </button>
+                        </div>
+                      ) : (
+                        <span />
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          selectSequenceTopic(
+                            findNextIdx(
+                              seqIdx,
+                              SEQUENCE_CHALLENGES,
+                              (s) => getSeqChoice(s) !== null
+                            )
+                          )
+                        }
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
+                      >
+                        {seqAttemptedCount < SEQUENCE_CHALLENGES.length
+                          ? "Chủ đề chưa làm tiếp theo →"
+                          : "Xem chủ đề kế tiếp →"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
             {/* ==================== MODE 5: NGHE VÀ ĐOÁN THANH ÂM ==================== */}
-            {mode === "soundguess" && (
-              <div className="space-y-4 sm:space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-block text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
-                    🎧 Nghe & Đoán Thanh Âm • Mẫu{" "}
-                    {(soundGuessIdx % SOUND_SAMPLES.length) + 1}/
-                    {SOUND_SAMPLES.length}
-                  </span>
-                  <span className="text-xs text-emerald-300 font-semibold">
-                    Đã nhận diện: {solved.soundguess.length}/
-                    {SOUND_SAMPLES.length} mẫu
-                  </span>
-                </div>
+            {mode === "soundguess" &&
+              (() => {
+                const lockedSnd = getSoundChoice(currentSoundSample);
+                const sndAttemptedCount = SOUND_SAMPLES.filter(
+                  (s) => getSoundChoice(s) !== null
+                ).length;
+                const sndRightCount = SOUND_SAMPLES.filter(
+                  (s) => getSoundChoice(s) === s.correct
+                ).length;
 
-                <div className="flex flex-wrap gap-2">
-                  {SOUND_SAMPLES.map((s, idx) => {
-                    const done = solved.soundguess.includes(s.id);
-                    const active =
-                      idx === soundGuessIdx % SOUND_SAMPLES.length;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => {
-                          setSoundGuessAns(null);
-                          setSoundGuessIdx(idx);
-                        }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                          active
-                            ? "bg-amber-400 text-slate-950 border-amber-300"
-                            : done
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                            : "bg-slate-950/60 text-stone-400 border-stone-800"
+                return (
+                  <div className="space-y-4 sm:space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-block text-xs font-bold uppercase tracking-wider text-dongson bg-dongson/10 border border-dongson/30 px-3 py-1 rounded-full">
+                          🎧 Nghe & Đoán Thanh Âm • Mẫu{" "}
+                          {(soundGuessIdx % SOUND_SAMPLES.length) + 1}/
+                          {SOUND_SAMPLES.length}
+                        </span>
+                        {lockedSnd !== null && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-700 text-slate-300">
+                            <Lock className="w-3 h-3 text-amber-300" /> Đã khóa mẫu này
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-emerald-300 font-semibold">
+                        Đúng: {sndRightCount}/{SOUND_SAMPLES.length} (Cần 3)
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {SOUND_SAMPLES.map((s, idx) => {
+                        const ch = getSoundChoice(s);
+                        const isAttempted = ch !== null;
+                        const isRight = ch === s.correct;
+                        const active =
+                          idx === soundGuessIdx % SOUND_SAMPLES.length;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setSoundGuessIdx(idx)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                              active
+                                ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                                : isAttempted
+                                ? isRight
+                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/45"
+                                  : "bg-rose-500/20 text-rose-300 border-rose-400/45"
+                                : "bg-slate-950/60 text-stone-400 border-stone-800"
+                            }`}
+                          >
+                            Mẫu {idx + 1}{" "}
+                            {isAttempted ? (isRight ? "✓" : "✗") : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <h3 className="font-display text-lg sm:text-2xl font-bold text-stone-100">
+                      Bấm phát mẫu âm thanh và đoán đúng loại hình di sản âm nhạc:
+                    </h3>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playSoundWithSubtitle(
+                          currentSoundSample.preset,
+                          currentSoundSample.subtitle,
+                          "Thử thách Nghe & Đoán"
+                        )
+                      }
+                      className="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm bg-dongson text-lacquer-950 shadow-lg hover:brightness-110 transition"
+                    >
+                      <Volume2 className="w-4 h-4" /> Phát Mẫu Âm Thanh Di Sản
+                    </button>
+
+                    <div className="space-y-2.5">
+                      {currentSoundSample.options.map((opt, idx) => {
+                        const isPicked = lockedSnd === opt;
+                        const isCorrect = opt === currentSoundSample.correct;
+                        let rowCls =
+                          "bg-lacquer-800 border-stone-800 hover:border-dongson/40";
+                        if (lockedSnd !== null) {
+                          if (isCorrect) {
+                            rowCls =
+                              "bg-jade/25 border-jade-light text-white cursor-default";
+                          } else if (isPicked) {
+                            rowCls =
+                              "bg-vermilion/25 border-vermilion-light text-rose-100 cursor-default";
+                          } else {
+                            rowCls =
+                              "bg-lacquer-800/60 border-stone-800 opacity-65 cursor-default";
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={lockedSnd !== null}
+                            onClick={() => {
+                              const right = opt === currentSoundSample.correct;
+                              const { correctCountInBucket } =
+                                recordQuestAttempt(
+                                  "soundguess",
+                                  currentSoundSample.id,
+                                  opt,
+                                  right,
+                                  20
+                                );
+                              if (right) {
+                                if (correctCountInBucket >= 3) {
+                                  unlockBadge("badge-sound-ear");
+                                }
+                                playSoundWithSubtitle(
+                                  "imperial-bell",
+                                  "Chính xác! Bạn có đôi tai thẩm âm di sản rất nhạy bén!"
+                                );
+                              }
+                            }}
+                            className={`w-full p-3.5 rounded-xl border text-left flex items-center justify-between gap-3 text-sm transition ${rowCls}`}
+                          >
+                            <span>{opt}</span>
+                            {lockedSnd !== null && isPicked && (
+                              <span
+                                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  isCorrect
+                                    ? "bg-emerald-500/30 text-emerald-200"
+                                    : "bg-rose-500/30 text-rose-200"
+                                }`}
+                              >
+                                {isCorrect ? "Bạn chọn ✓" : "Bạn chọn ✗"}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {lockedSnd !== null && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs text-stone-200 leading-relaxed ${
+                          lockedSnd === currentSoundSample.correct
+                            ? "bg-jade/10 border-jade/40"
+                            : "bg-vermilion/10 border-vermilion/35"
                         }`}
                       >
-                        Mẫu {idx + 1} {done ? "✓" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
+                        {lockedSnd === currentSoundSample.correct
+                          ? `✓ Chính xác! ${currentSoundSample.explanation}`
+                          : `✗ Bạn đã chọn chưa đúng mẫu âm này — Đáp án đúng là "${currentSoundSample.correct}". ${currentSoundSample.explanation}`}
+                      </div>
+                    )}
 
-                <h3 className="font-display text-lg sm:text-2xl font-bold text-stone-100">
-                  Bấm phát mẫu âm thanh và đoán đúng loại hình di sản âm nhạc:
-                </h3>
+                    {renderExamOutcomeBanner(
+                      "soundguess",
+                      "Nghe & Đoán Thanh Âm",
+                      sndAttemptedCount,
+                      sndRightCount,
+                      SOUND_SAMPLES.length,
+                      3,
+                      () => setSoundGuessIdx(0)
+                    )}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    playSoundWithSubtitle(
-                      currentSoundSample.preset,
-                      currentSoundSample.subtitle,
-                      "Thử thách Nghe & Đoán"
-                    )
-                  }
-                  className="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm bg-dongson text-lacquer-950 shadow-lg hover:brightness-110 transition"
-                >
-                  <Volume2 className="w-4 h-4" /> Phát Mẫu Âm Thanh Di Sản
-                </button>
-
-                <div className="space-y-2.5">
-                  {currentSoundSample.options.map((opt, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setSoundGuessAns(opt);
-                        if (opt === currentSoundSample.correct) {
-                          const { isFirstTime, nextCount } = markSolved(
-                            "soundguess",
-                            currentSoundSample.id
-                          );
-                          if (isFirstTime) addScore(20);
-                          if (nextCount >= 3) {
-                            unlockBadge("badge-sound-ear");
-                          }
-                          playSoundWithSubtitle(
-                            "imperial-bell",
-                            "Chính xác! Bạn có đôi tai thẩm âm di sản rất nhạy bén!"
-                          );
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSoundGuessIdx((i) =>
+                            findNextIdx(
+                              i,
+                              SOUND_SAMPLES,
+                              (s) => getSoundChoice(s) !== null
+                            )
+                          )
                         }
-                      }}
-                      className={`w-full p-3.5 rounded-xl border text-left text-sm transition ${
-                        soundGuessAns === opt
-                          ? opt === currentSoundSample.correct
-                            ? "bg-jade/25 border-jade-light"
-                            : "bg-vermilion/25 border-vermilion-light"
-                          : "bg-lacquer-800 border-stone-800 hover:border-dongson/40"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-
-                {soundGuessAns && (
-                  <div className="p-3.5 rounded-xl bg-jade/10 border border-jade/40 text-xs text-stone-200 leading-relaxed">
-                    {soundGuessAns === currentSoundSample.correct
-                      ? `✓ Chính xác! ${currentSoundSample.explanation}`
-                      : "Chưa đúng âm sắc này rồi — Bạn hãy bấm nghe lại giai điệu để cảm nhận rõ nhạc cụ nhé!"}
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
+                      >
+                        {sndAttemptedCount < SOUND_SAMPLES.length
+                          ? "Mẫu âm thanh tiếp theo →"
+                          : "Xem mẫu kế tiếp →"}
+                      </button>
+                    </div>
                   </div>
-                )}
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSoundGuessAns(null);
-                      setSoundGuessIdx((i) => (i + 1) % SOUND_SAMPLES.length);
-                    }}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold bg-dongson text-lacquer-950 hover:brightness-110 transition"
-                  >
-                    Mẫu âm thanh tiếp theo →
-                  </button>
-                </div>
-              </div>
-            )}
+                );
+              })()}
           </div>
         </div>
       </div>

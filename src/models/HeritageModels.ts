@@ -172,6 +172,8 @@ export interface UserProgressDoc {
     sequence: string[];
     soundguess: string[];
   };
+  questAttempts?: Record<string, unknown>;
+  rewardedItems?: string[];
   score: number;
   updatedAt?: Date;
 }
@@ -188,6 +190,8 @@ const UserProgressSchema = new Schema<UserProgressDoc>(
     discoveredArtifacts: [{ type: String }],
     unlockedBadges: [{ type: String }],
     solvedQuests: { type: Schema.Types.Mixed, default: undefined },
+    questAttempts: { type: Schema.Types.Mixed, default: undefined },
+    rewardedItems: [{ type: String }],
     score: { type: Number, default: 0 },
   },
   { timestamps: true }

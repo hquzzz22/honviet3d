@@ -258,6 +258,14 @@ export interface SolvedQuestMap {
   soundguess: string[];
 }
 
+export interface QuestAttemptsMap {
+  quiz: Record<string, number>;
+  baichoi: Record<string, string>;
+  vigiam: Record<string, number>;
+  sequence: Record<string, number[]>;
+  soundguess: Record<string, string>;
+}
+
 export interface LeaderboardEntry {
   publicId: string;
   learnerName: string;

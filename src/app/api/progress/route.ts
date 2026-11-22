@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { connectMongoDB } from "@/lib/mongodb";
 import { UserProgressModel } from "@/models/HeritageModels";
-import { SolvedQuestMap } from "@/types/heritage";
+import { QuestAttemptsMap, SolvedQuestMap } from "@/types/heritage";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +71,84 @@ function mergeSolvedQuests(
     vigiam: union(a?.vigiam, b?.vigiam),
     sequence: union(a?.sequence, b?.sequence),
     soundguess: union(a?.soundguess, b?.soundguess),
+  };
+}
+
+function sanitizeQuestAttempts(raw: unknown): QuestAttemptsMap | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const obj = raw as Record<string, unknown>;
+
+  const pickNumMap = (src: unknown): Record<string, number> => {
+    if (!src || typeof src !== "object") return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(src as Record<string, unknown>).slice(0, 500)) {
+      if (k.length <= 120 && typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 20) {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
+  const pickStrMap = (src: unknown): Record<string, string> => {
+    if (!src || typeof src !== "object") return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(src as Record<string, unknown>).slice(0, 300)) {
+      if (k.length <= 120 && typeof v === "string" && v.length <= 300) {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
+  const pickSeqMap = (src: unknown): Record<string, number[]> => {
+    if (!src || typeof src !== "object") return {};
+    const out: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(src as Record<string, unknown>).slice(0, 200)) {
+      if (
+        k.length <= 120 &&
+        Array.isArray(v) &&
+        v.length <= 20 &&
+        v.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 20)
+      ) {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
+  return {
+    quiz: pickNumMap(obj.quiz),
+    baichoi: pickStrMap(obj.baichoi),
+    vigiam: pickNumMap(obj.vigiam),
+    sequence: pickSeqMap(obj.sequence),
+    soundguess: pickStrMap(obj.soundguess),
+  };
+}
+
+function mergeQuestAttempts(
+  primary?: unknown,
+  secondary?: unknown
+): QuestAttemptsMap {
+  const a = sanitizeQuestAttempts(primary) || {
+    quiz: {},
+    baichoi: {},
+    vigiam: {},
+    sequence: {},
+    soundguess: {},
+  };
+  const b = sanitizeQuestAttempts(secondary) || {
+    quiz: {},
+    baichoi: {},
+    vigiam: {},
+    sequence: {},
+    soundguess: {},
+  };
+  return {
+    quiz: { ...b.quiz, ...a.quiz },
+    baichoi: { ...b.baichoi, ...a.baichoi },
+    vigiam: { ...b.vigiam, ...a.vigiam },
+    sequence: { ...b.sequence, ...a.sequence },
+    soundguess: { ...b.soundguess, ...a.soundguess },
   };
 }
 
@@ -239,6 +317,8 @@ export async function POST(req: NextRequest) {
       const discoveredArtifacts = sanitizeStringArray(body.discoveredArtifacts);
       const unlockedBadges = sanitizeStringArray(body.unlockedBadges);
       const solvedQuests = sanitizeSolvedQuests(body.solvedQuests);
+      const questAttempts = sanitizeQuestAttempts(body.questAttempts);
+      const rewardedItems = sanitizeStringArray(body.rewardedItems, 2000);
       const selectedCharacterId =
         typeof body.selectedCharacterId === "string" &&
         body.selectedCharacterId.length <= 100
@@ -294,6 +374,14 @@ export async function POST(req: NextRequest) {
               discoveredArtifacts: mergedDiscovered,
               unlockedBadges: mergedBadges,
               solvedQuests: mergedSolved,
+              questAttempts: mergeQuestAttempts(
+                exactPinMatch.questAttempts,
+                questAttempts
+              ),
+              rewardedItems: mergeUniqueStrings(
+                exactPinMatch.rewardedItems,
+                rewardedItems
+              ),
               score: mergedScore,
             },
           },
@@ -346,6 +434,8 @@ export async function POST(req: NextRequest) {
             discoveredArtifacts,
             unlockedBadges,
             ...(solvedQuests ? { solvedQuests } : {}),
+            ...(questAttempts ? { questAttempts } : {}),
+            rewardedItems,
             score,
           },
         },
@@ -422,6 +512,8 @@ export async function POST(req: NextRequest) {
         const guestDiscovered = sanitizeStringArray(body.discoveredArtifacts);
         const guestBadges = sanitizeStringArray(body.unlockedBadges);
         const guestSolved = sanitizeSolvedQuests(body.solvedQuests);
+        const guestAttempts = sanitizeQuestAttempts(body.questAttempts);
+        const guestRewarded = sanitizeStringArray(body.rewardedItems, 2000);
         const guestScore =
           typeof body.score === "number" && Number.isFinite(body.score)
             ? body.score
@@ -453,6 +545,14 @@ export async function POST(req: NextRequest) {
                 solvedQuests: mergeSolvedQuests(
                   matched.solvedQuests,
                   guestSolved
+                ),
+                questAttempts: mergeQuestAttempts(
+                  matched.questAttempts,
+                  guestAttempts
+                ),
+                rewardedItems: mergeUniqueStrings(
+                  matched.rewardedItems,
+                  guestRewarded
                 ),
                 score: Math.max(matched.score || 0, guestScore),
               },
@@ -522,6 +622,10 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanSolved = sanitizeSolvedQuests(solvedQuests);
+    const cleanAttempts = sanitizeQuestAttempts(body.questAttempts);
+    const cleanRewarded = Array.isArray(body.rewardedItems)
+      ? sanitizeStringArray(body.rewardedItems, 2000)
+      : undefined;
 
     const updated = await UserProgressModel.findOneAndUpdate(
       { sessionId },
@@ -532,6 +636,8 @@ export async function POST(req: NextRequest) {
           discoveredArtifacts,
           unlockedBadges,
           ...(cleanSolved ? { solvedQuests: cleanSolved } : {}),
+          ...(cleanAttempts ? { questAttempts: cleanAttempts } : {}),
+          ...(cleanRewarded ? { rewardedItems: cleanRewarded } : {}),
           score,
         },
       },

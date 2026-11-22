@@ -13,6 +13,7 @@ import {
   ArtifactObject,
   CharacterProfile,
   ProvinceSpace,
+  QuestAttemptsMap,
   QuizQuestion,
   SolvedQuestMap,
   SoundPreset,
@@ -56,6 +57,7 @@ interface HeritageContextType {
   visitedProvinces: string[];
   unlockedBadges: string[];
   solvedQuests: SolvedQuestMap;
+  questAttempts: QuestAttemptsMap;
   score: number;
   learnerName: string;
   learnerUnit: string;
@@ -64,6 +66,14 @@ interface HeritageContextType {
     bucket: keyof SolvedQuestMap,
     itemId: string
   ) => { isFirstTime: boolean; nextCount: number };
+  recordQuestAttempt: <K extends keyof QuestAttemptsMap>(
+    bucket: K,
+    itemId: string,
+    choice: QuestAttemptsMap[K][string],
+    isCorrect: boolean,
+    pointsOnFirstReward: number
+  ) => { isFirstReward: boolean; correctCountInBucket: number };
+  resetQuestBucket: (bucket: keyof QuestAttemptsMap) => void;
   saveLearnerProfile: (input: {
     learnerName: string;
     learnerUnit: string;
@@ -118,6 +128,8 @@ const SESSION_KEY = "HONVIET3D_SESSION_ID";
 const MUSIC_PREF_KEY = "HONVIET3D_MUSIC";
 const INTRO_SEEN_KEY = "HONVIET3D_INTRO_SEEN";
 const SOLVED_STORAGE_KEY = "HONVIET3D_QUEST_SOLVED_V1";
+const ATTEMPTS_STORAGE_KEY = "HONVIET3D_QUEST_ATTEMPTS_V1";
+const REWARDED_STORAGE_KEY = "HONVIET3D_QUEST_REWARDED_V1";
 
 const EMPTY_SOLVED_QUESTS: SolvedQuestMap = {
   quiz: [],
@@ -126,6 +138,83 @@ const EMPTY_SOLVED_QUESTS: SolvedQuestMap = {
   sequence: [],
   soundguess: [],
 };
+
+const EMPTY_QUEST_ATTEMPTS: QuestAttemptsMap = {
+  quiz: {},
+  baichoi: {},
+  vigiam: {},
+  sequence: {},
+  soundguess: {},
+};
+
+function normalizeAttemptsMap(raw: unknown): QuestAttemptsMap {
+  if (!raw || typeof raw !== "object") {
+    return {
+      quiz: {},
+      baichoi: {},
+      vigiam: {},
+      sequence: {},
+      soundguess: {},
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const pickNum = (src: unknown): Record<string, number> => {
+    if (!src || typeof src !== "object") return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(src as Record<string, unknown>)) {
+      if (typeof v === "number" && Number.isInteger(v)) out[k] = v;
+    }
+    return out;
+  };
+  const pickStr = (src: unknown): Record<string, string> => {
+    if (!src || typeof src !== "object") return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(src as Record<string, unknown>)) {
+      if (typeof v === "string") out[k] = v;
+    }
+    return out;
+  };
+  const pickSeq = (src: unknown): Record<string, number[]> => {
+    if (!src || typeof src !== "object") return {};
+    const out: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(src as Record<string, unknown>)) {
+      if (Array.isArray(v) && v.every((n) => typeof n === "number")) {
+        out[k] = v as number[];
+      }
+    }
+    return out;
+  };
+  return {
+    quiz: pickNum(obj.quiz),
+    baichoi: pickStr(obj.baichoi),
+    vigiam: pickNum(obj.vigiam),
+    sequence: pickSeq(obj.sequence),
+    soundguess: pickStr(obj.soundguess),
+  };
+}
+
+function mergeAttemptsMaps(
+  a: QuestAttemptsMap,
+  b: QuestAttemptsMap
+): QuestAttemptsMap {
+  return {
+    quiz: { ...b.quiz, ...a.quiz },
+    baichoi: { ...b.baichoi, ...a.baichoi },
+    vigiam: { ...b.vigiam, ...a.vigiam },
+    sequence: { ...b.sequence, ...a.sequence },
+    soundguess: { ...b.soundguess, ...a.soundguess },
+  };
+}
+
+function buildRewardKeysFromSolved(s: SolvedQuestMap): string[] {
+  const keys: string[] = [];
+  (Object.keys(s) as (keyof SolvedQuestMap)[]).forEach((bucket) => {
+    for (const id of s[bucket] || []) {
+      keys.push(`${bucket}:${id}`);
+    }
+  });
+  return keys;
+}
 
 function normalizeSolvedMap(raw: unknown): SolvedQuestMap {
   if (!raw || typeof raw !== "object") return { ...EMPTY_SOLVED_QUESTS };
@@ -216,6 +305,11 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
   const [solvedQuests, setSolvedQuests] =
     useState<SolvedQuestMap>(EMPTY_SOLVED_QUESTS);
   const solvedQuestsRef = useRef<SolvedQuestMap>(EMPTY_SOLVED_QUESTS);
+  const [questAttempts, setQuestAttempts] =
+    useState<QuestAttemptsMap>(EMPTY_QUEST_ATTEMPTS);
+  const questAttemptsRef = useRef<QuestAttemptsMap>(EMPTY_QUEST_ATTEMPTS);
+  const [rewardedItems, setRewardedItems] = useState<string[]>([]);
+  const rewardedItemsRef = useRef<string[]>([]);
   const [score, setScore] = useState<number>(0);
   const [learnerName, setLearnerName] = useState<string>("");
   const [learnerUnit, setLearnerUnit] = useState<string>("");
@@ -448,12 +542,29 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function initFromMongo() {
       let localSolved = EMPTY_SOLVED_QUESTS;
+      let localAttempts = EMPTY_QUEST_ATTEMPTS;
+      let localRewarded: string[] = [];
       try {
         const rawSolved = window.localStorage.getItem(SOLVED_STORAGE_KEY);
         if (rawSolved) {
           localSolved = normalizeSolvedMap(JSON.parse(rawSolved));
           solvedQuestsRef.current = localSolved;
           setSolvedQuests(localSolved);
+        }
+        const rawAttempts = window.localStorage.getItem(ATTEMPTS_STORAGE_KEY);
+        if (rawAttempts) {
+          localAttempts = normalizeAttemptsMap(JSON.parse(rawAttempts));
+          questAttemptsRef.current = localAttempts;
+          setQuestAttempts(localAttempts);
+        }
+        const rawRewarded = window.localStorage.getItem(REWARDED_STORAGE_KEY);
+        if (rawRewarded) {
+          const parsedR = JSON.parse(rawRewarded);
+          if (Array.isArray(parsedR)) {
+            localRewarded = parsedR.filter(
+              (x): x is string => typeof x === "string"
+            );
+          }
         }
       } catch {
         /* bỏ qua */
@@ -488,14 +599,52 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
           );
           solvedQuestsRef.current = mergedSolved;
           setSolvedQuests(mergedSolved);
+
+          const mergedAttempts = mergeAttemptsMaps(
+            localAttempts,
+            normalizeAttemptsMap(p.questAttempts)
+          );
+          questAttemptsRef.current = mergedAttempts;
+          setQuestAttempts(mergedAttempts);
+
+          const dbRewarded = Array.isArray(p.rewardedItems)
+            ? p.rewardedItems.filter((x: unknown): x is string => typeof x === "string")
+            : [];
+          const mergedRewarded = Array.from(
+            new Set([
+              ...localRewarded,
+              ...dbRewarded,
+              ...buildRewardKeysFromSolved(mergedSolved),
+            ])
+          );
+          rewardedItemsRef.current = mergedRewarded;
+          setRewardedItems(mergedRewarded);
+
           try {
             window.localStorage.setItem(
               SOLVED_STORAGE_KEY,
               JSON.stringify(mergedSolved)
             );
+            window.localStorage.setItem(
+              ATTEMPTS_STORAGE_KEY,
+              JSON.stringify(mergedAttempts)
+            );
+            window.localStorage.setItem(
+              REWARDED_STORAGE_KEY,
+              JSON.stringify(mergedRewarded)
+            );
           } catch {
             /* bỏ qua */
           }
+        } else {
+          const seededRewarded = Array.from(
+            new Set([
+              ...localRewarded,
+              ...buildRewardKeysFromSolved(localSolved),
+            ])
+          );
+          rewardedItemsRef.current = seededRewarded;
+          setRewardedItems(seededRewarded);
         }
       } catch {
         // Fallback nếu chưa có bản ghi tiến trình
@@ -521,6 +670,8 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
           discoveredArtifacts,
           unlockedBadges,
           solvedQuests,
+          questAttempts,
+          rewardedItems,
           score,
         }),
       })
@@ -540,6 +691,8 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     discoveredArtifacts,
     unlockedBadges,
     solvedQuests,
+    questAttempts,
+    rewardedItems,
     score,
   ]);
 
@@ -718,6 +871,120 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     return { isFirstTime: true, nextCount: nextList.length };
   };
 
+  const recordQuestAttempt = <K extends keyof QuestAttemptsMap>(
+    bucket: K,
+    itemId: string,
+    choice: QuestAttemptsMap[K][string],
+    isCorrect: boolean,
+    pointsOnFirstReward: number
+  ): { isFirstReward: boolean; correctCountInBucket: number } => {
+    const existingBucket = questAttemptsRef.current[bucket] as Record<
+      string,
+      unknown
+    >;
+    if (
+      itemId in existingBucket ||
+      solvedQuestsRef.current[bucket].includes(itemId)
+    ) {
+      return {
+        isFirstReward: false,
+        correctCountInBucket: solvedQuestsRef.current[bucket].length,
+      };
+    }
+
+    const nextBucketMap = {
+      ...existingBucket,
+      [itemId]: choice,
+    } as QuestAttemptsMap[K];
+    const nextAttempts: QuestAttemptsMap = {
+      ...questAttemptsRef.current,
+      [bucket]: nextBucketMap,
+    };
+    questAttemptsRef.current = nextAttempts;
+    setQuestAttempts(nextAttempts);
+    try {
+      window.localStorage.setItem(
+        ATTEMPTS_STORAGE_KEY,
+        JSON.stringify(nextAttempts)
+      );
+    } catch {
+      /* bỏ qua */
+    }
+
+    let correctCountInBucket = solvedQuestsRef.current[bucket].length;
+    let isFirstReward = false;
+
+    if (isCorrect) {
+      const curSolved = solvedQuestsRef.current[bucket] || [];
+      if (!curSolved.includes(itemId)) {
+        const nextSolvedList = [...curSolved, itemId];
+        correctCountInBucket = nextSolvedList.length;
+        const nextSolvedMap: SolvedQuestMap = {
+          ...solvedQuestsRef.current,
+          [bucket]: nextSolvedList,
+        };
+        solvedQuestsRef.current = nextSolvedMap;
+        setSolvedQuests(nextSolvedMap);
+        try {
+          window.localStorage.setItem(
+            SOLVED_STORAGE_KEY,
+            JSON.stringify(nextSolvedMap)
+          );
+        } catch {
+          /* bỏ qua */
+        }
+      }
+
+      const rewardKey = `${bucket}:${itemId}`;
+      if (!rewardedItemsRef.current.includes(rewardKey)) {
+        isFirstReward = true;
+        const nextRewarded = [...rewardedItemsRef.current, rewardKey];
+        rewardedItemsRef.current = nextRewarded;
+        setRewardedItems(nextRewarded);
+        try {
+          window.localStorage.setItem(
+            REWARDED_STORAGE_KEY,
+            JSON.stringify(nextRewarded)
+          );
+        } catch {
+          /* bỏ qua */
+        }
+        if (pointsOnFirstReward > 0) {
+          setScore((s) => s + pointsOnFirstReward);
+        }
+      }
+    }
+
+    return { isFirstReward, correctCountInBucket };
+  };
+
+  const resetQuestBucket = (bucket: keyof QuestAttemptsMap) => {
+    const nextAttempts: QuestAttemptsMap = {
+      ...questAttemptsRef.current,
+      [bucket]: {},
+    };
+    const nextSolved: SolvedQuestMap = {
+      ...solvedQuestsRef.current,
+      [bucket]: [],
+    };
+    questAttemptsRef.current = nextAttempts;
+    solvedQuestsRef.current = nextSolved;
+    setQuestAttempts(nextAttempts);
+    setSolvedQuests(nextSolved);
+    try {
+      window.localStorage.setItem(
+        ATTEMPTS_STORAGE_KEY,
+        JSON.stringify(nextAttempts)
+      );
+      window.localStorage.setItem(
+        SOLVED_STORAGE_KEY,
+        JSON.stringify(nextSolved)
+      );
+    } catch {
+      /* bỏ qua */
+    }
+  };
+
   const applyProgressPayload = (p: Record<string, unknown>) => {
     if (typeof p.sessionId === "string" && p.sessionId.length >= 6) {
       fallbackSessionId = p.sessionId;
@@ -745,18 +1012,55 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     if (typeof p.score === "number") {
       setScore(p.score);
     }
+    const nextSolved = p.solvedQuests
+      ? normalizeSolvedMap(p.solvedQuests)
+      : solvedQuestsRef.current;
     if (p.solvedQuests) {
-      const normalized = normalizeSolvedMap(p.solvedQuests);
-      solvedQuestsRef.current = normalized;
-      setSolvedQuests(normalized);
+      solvedQuestsRef.current = nextSolved;
+      setSolvedQuests(nextSolved);
       try {
         window.localStorage.setItem(
           SOLVED_STORAGE_KEY,
-          JSON.stringify(normalized)
+          JSON.stringify(nextSolved)
         );
       } catch {
         /* bỏ qua */
       }
+    }
+    if (p.questAttempts) {
+      const normalizedAtt = normalizeAttemptsMap(p.questAttempts);
+      questAttemptsRef.current = normalizedAtt;
+      setQuestAttempts(normalizedAtt);
+      try {
+        window.localStorage.setItem(
+          ATTEMPTS_STORAGE_KEY,
+          JSON.stringify(normalizedAtt)
+        );
+      } catch {
+        /* bỏ qua */
+      }
+    }
+    const dbRew = Array.isArray(p.rewardedItems)
+      ? (p.rewardedItems as unknown[]).filter(
+          (x): x is string => typeof x === "string"
+        )
+      : [];
+    const nextRew = Array.from(
+      new Set([
+        ...rewardedItemsRef.current,
+        ...dbRew,
+        ...buildRewardKeysFromSolved(nextSolved),
+      ])
+    );
+    rewardedItemsRef.current = nextRew;
+    setRewardedItems(nextRew);
+    try {
+      window.localStorage.setItem(
+        REWARDED_STORAGE_KEY,
+        JSON.stringify(nextRew)
+      );
+    } catch {
+      /* bỏ qua */
     }
   };
 
@@ -781,6 +1085,8 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
           discoveredArtifacts,
           unlockedBadges,
           solvedQuests: solvedQuestsRef.current,
+          questAttempts: questAttemptsRef.current,
+          rewardedItems: rewardedItemsRef.current,
           score,
         }),
       });
@@ -821,6 +1127,8 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
           discoveredArtifacts,
           unlockedBadges,
           solvedQuests: solvedQuestsRef.current,
+          questAttempts: questAttemptsRef.current,
+          rewardedItems: rewardedItemsRef.current,
           score,
         }),
       });
@@ -851,11 +1159,29 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(SESSION_KEY, freshSid);
       window.localStorage.removeItem(SOLVED_STORAGE_KEY);
+      window.localStorage.removeItem(ATTEMPTS_STORAGE_KEY);
+      window.localStorage.removeItem(REWARDED_STORAGE_KEY);
     } catch {
       /* bỏ qua */
     }
     solvedQuestsRef.current = { ...EMPTY_SOLVED_QUESTS };
     setSolvedQuests({ ...EMPTY_SOLVED_QUESTS });
+    questAttemptsRef.current = {
+      quiz: {},
+      baichoi: {},
+      vigiam: {},
+      sequence: {},
+      soundguess: {},
+    };
+    setQuestAttempts({
+      quiz: {},
+      baichoi: {},
+      vigiam: {},
+      sequence: {},
+      soundguess: {},
+    });
+    rewardedItemsRef.current = [];
+    setRewardedItems([]);
     setLearnerName("");
     setLearnerUnit("");
     setLearnerPublicId("");
@@ -939,11 +1265,14 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
         visitedProvinces,
         unlockedBadges,
         solvedQuests,
+        questAttempts,
         score,
         learnerName,
         learnerUnit,
         learnerPublicId,
         markQuestItemSolved,
+        recordQuestAttempt,
+        resetQuestBucket,
         saveLearnerProfile,
         loginLearnerProfile,
         logoutLearnerProfile,

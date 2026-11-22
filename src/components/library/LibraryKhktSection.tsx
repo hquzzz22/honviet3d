@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useHeritage } from "@/context/HeritageContext";
+import { BADGES } from "@/data/quests";
 import { HeritageCategoryId } from "@/types/heritage";
 import { Database, PlusCircle, CheckCircle2 } from "lucide-react";
 
@@ -292,7 +293,7 @@ export function LibraryKhktSection() {
           </div>
           <div className="bg-lacquer-800 border border-stone-800 rounded-xl p-4">
             <div className="font-display text-3xl font-bold text-dongson-light">
-              {unlockedBadges.length} / 6
+              {unlockedBadges.length} / {BADGES.length}
             </div>
             <div className="text-xs text-stone-400 mt-1">Huy hiệu đạt được</div>
           </div>

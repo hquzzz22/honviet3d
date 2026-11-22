@@ -166,12 +166,48 @@ export interface ProvinceSpace {
   objects: ArtifactObject[];
 }
 
+export type BadgeCategory = "explore" | "art" | "knowledge" | "mastery";
+
+export type BadgeTier = "bronze" | "jade" | "crimson" | "royal";
+
+export type BadgeArtKey =
+  | "first-step"
+  | "xodang-rice"
+  | "lotus-gong"
+  | "imperial-gate"
+  | "sea-tower"
+  | "baichoi-card"
+  | "baichoi-crown"
+  | "vigiam-boat"
+  | "sound-wave"
+  | "royal-music"
+  | "sequence-scroll"
+  | "scholar-star"
+  | "craft-loom"
+  | "compass-11"
+  | "ambassador-crown"
+  | "dragon-seal";
+
+export type QuestActionMode =
+  | "quiz"
+  | "baichoi"
+  | "vigiam"
+  | "sequence"
+  | "soundguess"
+  | "explore";
+
 export interface BadgeItem {
   id: string;
   title: string;
   icon: string;
   provinceId: string;
   desc: string;
+  category?: BadgeCategory;
+  tier?: BadgeTier;
+  artKey?: BadgeArtKey;
+  howToUnlock?: string;
+  actionMode?: QuestActionMode;
+  targetCount?: number;
 }
 
 export interface QuizQuestion {

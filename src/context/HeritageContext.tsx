@@ -13,10 +13,12 @@ import {
   ArtifactObject,
   CharacterProfile,
   ProvinceSpace,
+  QuizQuestion,
   SoundPreset,
 } from "@/types/heritage";
 import { CHARACTERS } from "@/data/characters";
 import { PROVINCES } from "@/data/provinces";
+import { QUIZ_QUESTIONS } from "@/data/quests";
 import { soundSynth } from "@/lib/audio-engine";
 import { ambientMusic } from "@/lib/ambient-music";
 
@@ -35,6 +37,7 @@ export interface MongoDBStats {
 
 interface HeritageContextType {
   provinces: ProvinceSpace[];
+  quizBank: QuizQuestion[];
   dbStatus: "connecting" | "connected" | "error";
   dbStats: MongoDBStats;
   refreshFromMongoDB: () => Promise<void>;
@@ -126,6 +129,7 @@ function getOrCreateSessionId(): string {
 
 export function HeritageProvider({ children }: { children: React.ReactNode }) {
   const [provinces, setProvinces] = useState<ProvinceSpace[]>(PROVINCES);
+  const [quizBank, setQuizBank] = useState<QuizQuestion[]>(QUIZ_QUESTIONS);
   const [dbStatus, setDbStatus] = useState<
     "connecting" | "connected" | "error"
   >("connecting");
@@ -297,6 +301,9 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (res.ok && data.ok && Array.isArray(data.provinces) && data.provinces.length > 0) {
         setProvinces(data.provinces);
+        if (Array.isArray(data.quests?.quizBank) && data.quests.quizBank.length > 0) {
+          setQuizBank(data.quests.quizBank);
+        }
         setDbStatus("connected");
         if (data.stats) {
           setDbStats(data.stats);
@@ -516,6 +523,65 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // Tự động kiểm tra và mở khóa các huy hiệu Khám phá & Cột mốc khi đủ điều kiện
+  useEffect(() => {
+    const discSet = new Set(discoveredArtifacts);
+    const countInProvs = (ids: string[]) => {
+      let c = 0;
+      for (const p of provinces) {
+        if (!ids.includes(p.id)) continue;
+        for (const o of p.objects || []) {
+          if (discSet.has(o.id)) c++;
+        }
+      }
+      return c;
+    };
+
+    let craftCostume = 0;
+    for (const p of provinces) {
+      for (const o of p.objects || []) {
+        if (
+          discSet.has(o.id) &&
+          (o.category === "craft" || o.category === "costume")
+        ) {
+          craftCostume++;
+        }
+      }
+    }
+
+    const earned: string[] = [];
+    if (discoveredArtifacts.length >= 1) earned.push("badge-first-step");
+    if (countInProvs(["quang-ngai"]) >= 3) earned.push("badge-xodang");
+    if (countInProvs(["gia-lai", "dak-lak", "lam-dong"]) >= 4)
+      earned.push("badge-congchieng");
+    if (
+      countInProvs(["thanh-hoa", "nghe-an", "ha-tinh", "thanh-pho-hue"]) >= 4
+    )
+      earned.push("badge-bactrungbo");
+    if (countInProvs(["quang-tri", "da-nang", "khanh-hoa"]) >= 4)
+      earned.push("badge-duyenhai");
+    if (countInProvs(["thanh-pho-hue", "thanh-hoa"]) >= 3)
+      earned.push("badge-nhanhac");
+    if (craftCostume >= 5) earned.push("badge-craft-keeper");
+    if (visitedProvinces.length >= 11) earned.push("badge-traveler-11");
+    if (discoveredArtifacts.length >= 15) earned.push("badge-master");
+
+    setUnlockedBadges((prev) => {
+      const next = [...prev];
+      for (const id of earned) {
+        if (!next.includes(id)) next.push(id);
+      }
+      if (
+        discoveredArtifacts.length >= 35 &&
+        next.length >= 10 &&
+        !next.includes("badge-guardian-legend")
+      ) {
+        next.push("badge-guardian-legend");
+      }
+      return next.length === prev.length ? prev : next;
+    });
+  }, [discoveredArtifacts, visitedProvinces, provinces]);
+
   const addScore = (pts: number) => {
     setScore((prev) => prev + pts);
   };
@@ -534,18 +600,10 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     setDiscoveredArtifacts((prev) => {
       if (!prev.includes(artifact.id)) {
         setScore((s) => s + 10);
-        const nextList = [...prev, artifact.id];
-        if (nextList.length >= 15) {
-          unlockBadge("badge-master");
-        }
-        return nextList;
+        return [...prev, artifact.id];
       }
       return prev;
     });
-
-    if (targetProv.id === "quang-ngai") {
-      unlockBadge("badge-xodang");
-    }
   };
 
   const closeArtifactModal = () => {
@@ -578,6 +636,7 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     <HeritageContext.Provider
       value={{
         provinces,
+        quizBank,
         dbStatus,
         dbStats,
         refreshFromMongoDB,

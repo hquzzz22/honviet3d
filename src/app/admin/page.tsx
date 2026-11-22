@@ -30,6 +30,7 @@ import {
   resolveInteractionSound,
 } from "@/lib/default-interactions";
 import { InteractiveArtifactVisual } from "@/components/interactive/InteractiveArtifactPad";
+import { BADGES } from "@/data/quests";
 import { soundSynth } from "@/lib/audio-engine";
 import {
   ArrowLeft,
@@ -3941,19 +3942,44 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            <div>
-              <label className="font-bold text-slate-300 block mb-1">
-                Địa phương / Chủ đề
-              </label>
-              <input
-                type="text"
-                required
-                value={editingQuiz.province}
-                onChange={(e) =>
-                  setEditingQuiz({ ...editingQuiz, province: e.target.value })
-                }
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Địa phương / Chủ đề
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingQuiz.province}
+                  onChange={(e) =>
+                    setEditingQuiz({ ...editingQuiz, province: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">
+                  Huy hiệu mở khóa khi trả lời đúng
+                </label>
+                <select
+                  value={editingQuiz.badgeTarget || ""}
+                  onChange={(e) =>
+                    setEditingQuiz({
+                      ...editingQuiz,
+                      badgeTarget: e.target.value || undefined,
+                    })
+                  }
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                >
+                  <option value="">— Không gắn huy hiệu riêng —</option>
+                  {BADGES.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>

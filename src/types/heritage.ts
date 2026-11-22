@@ -250,6 +250,26 @@ export interface SequenceChallenge {
   steps: string[];
 }
 
+export interface SolvedQuestMap {
+  quiz: string[];
+  baichoi: string[];
+  vigiam: string[];
+  sequence: string[];
+  soundguess: string[];
+}
+
+export interface LeaderboardEntry {
+  publicId: string;
+  learnerName: string;
+  learnerUnit: string;
+  isNamed: boolean;
+  score: number;
+  badgeCount: number;
+  artifactCount: number;
+  provinceCount: number;
+  updatedAt?: string;
+}
+
 export type ActiveTabId =
   | "portal"
   | "map"

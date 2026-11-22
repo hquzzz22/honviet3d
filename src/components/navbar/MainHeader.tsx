@@ -15,11 +15,14 @@ import {
   MessageSquareHeart,
   Music2,
   Trophy,
+  UserCheck,
+  UserPlus,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 import { FeedbackSurveyModal } from "@/components/survey/FeedbackSurveyCard";
+import { LearnerProfileModal } from "@/components/quests/LearnerProfileModal";
 
 const NAV_PAGES = [
   {
@@ -60,6 +63,7 @@ export function MainHeader() {
     discoveredArtifacts,
     dbStats,
     score,
+    learnerName,
     audioEnabled,
     toggleAudio,
     siteMusicAllowed,
@@ -70,6 +74,7 @@ export function MainHeader() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [surveyOpen, setSurveyOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   return (
     <>
@@ -114,6 +119,33 @@ export function MainHeader() {
           <span className="text-slate-700">•</span>
           <strong className="text-amber-400">{score} điểm</strong>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setProfileOpen(true)}
+          title={
+            learnerName
+              ? `Hồ sơ đang lưu: ${learnerName} (Bấm để quản lý / đổi người)`
+              : "Ghi danh Họ tên & tạo mã PIN 4 số để lưu tiến độ học tập"
+          }
+          className={`hidden h-9 max-w-[11rem] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors sm:inline-flex ${
+            learnerName
+              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+              : "border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/50 hover:text-amber-200"
+          }`}
+        >
+          {learnerName ? (
+            <>
+              <UserCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span className="truncate">{learnerName}</span>
+            </>
+          ) : (
+            <>
+              <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>Hồ sơ</span>
+            </>
+          )}
+        </button>
 
         {siteMusicAllowed && (
           <button
@@ -195,6 +227,21 @@ export function MainHeader() {
                 </span>
                 <strong className="text-amber-400">{score} điểm</strong>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setProfileOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200"
+              >
+                <span className="truncate">
+                  {learnerName
+                    ? `👤 Hồ sơ: ${learnerName}`
+                    : "👤 Ghi danh / Mở lại hồ sơ (PIN)"}
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
               <div className="grid grid-cols-2 gap-1.5 sm:hidden">
                 {siteMusicAllowed && (
                   <button
@@ -295,6 +342,10 @@ export function MainHeader() {
     <FeedbackSurveyModal
       open={surveyOpen}
       onClose={() => setSurveyOpen(false)}
+    />
+    <LearnerProfileModal
+      open={profileOpen}
+      onClose={() => setProfileOpen(false)}
     />
     </>
   );

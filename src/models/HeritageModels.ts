@@ -157,10 +157,21 @@ const QuestBundleSchema = new Schema<QuestBundleDoc>(
 // 6. Schema lưu Tiến trình Người học (UserProgress)
 export interface UserProgressDoc {
   sessionId: string;
+  learnerName?: string;
+  learnerUnit?: string;
+  nameKey?: string;
+  pinHash?: string;
   selectedCharacterId: string;
   visitedProvinces: string[];
   discoveredArtifacts: string[];
   unlockedBadges: string[];
+  solvedQuests?: {
+    quiz: string[];
+    baichoi: string[];
+    vigiam: string[];
+    sequence: string[];
+    soundguess: string[];
+  };
   score: number;
   updatedAt?: Date;
 }
@@ -168,10 +179,15 @@ export interface UserProgressDoc {
 const UserProgressSchema = new Schema<UserProgressDoc>(
   {
     sessionId: { type: String, required: true, unique: true, index: true },
+    learnerName: { type: String, default: "" },
+    learnerUnit: { type: String, default: "" },
+    nameKey: { type: String, default: "", index: true },
+    pinHash: { type: String, select: false },
     selectedCharacterId: { type: String, default: "char-xodang" },
     visitedProvinces: [{ type: String }],
     discoveredArtifacts: [{ type: String }],
     unlockedBadges: [{ type: String }],
+    solvedQuests: { type: Schema.Types.Mixed, default: undefined },
     score: { type: Number, default: 0 },
   },
   { timestamps: true }

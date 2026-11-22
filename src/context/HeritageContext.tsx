@@ -14,6 +14,7 @@ import {
   CharacterProfile,
   ProvinceSpace,
   QuizQuestion,
+  SolvedQuestMap,
   SoundPreset,
 } from "@/types/heritage";
 import { CHARACTERS } from "@/data/characters";
@@ -54,7 +55,25 @@ interface HeritageContextType {
   discoveredArtifacts: string[];
   visitedProvinces: string[];
   unlockedBadges: string[];
+  solvedQuests: SolvedQuestMap;
   score: number;
+  learnerName: string;
+  learnerUnit: string;
+  learnerPublicId: string;
+  markQuestItemSolved: (
+    bucket: keyof SolvedQuestMap,
+    itemId: string
+  ) => { isFirstTime: boolean; nextCount: number };
+  saveLearnerProfile: (input: {
+    learnerName: string;
+    learnerUnit: string;
+    pin: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  loginLearnerProfile: (input: {
+    learnerName: string;
+    pin: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  logoutLearnerProfile: () => void;
   audioEnabled: boolean;
   toggleAudio: () => void;
   lowSpecMode: boolean;
@@ -98,6 +117,49 @@ const HeritageContext = createContext<HeritageContextType | undefined>(
 const SESSION_KEY = "HONVIET3D_SESSION_ID";
 const MUSIC_PREF_KEY = "HONVIET3D_MUSIC";
 const INTRO_SEEN_KEY = "HONVIET3D_INTRO_SEEN";
+const SOLVED_STORAGE_KEY = "HONVIET3D_QUEST_SOLVED_V1";
+
+const EMPTY_SOLVED_QUESTS: SolvedQuestMap = {
+  quiz: [],
+  baichoi: [],
+  vigiam: [],
+  sequence: [],
+  soundguess: [],
+};
+
+function normalizeSolvedMap(raw: unknown): SolvedQuestMap {
+  if (!raw || typeof raw !== "object") return { ...EMPTY_SOLVED_QUESTS };
+  const obj = raw as Record<string, unknown>;
+  const pick = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  return {
+    quiz: pick(obj.quiz),
+    baichoi: pick(obj.baichoi),
+    vigiam: pick(obj.vigiam),
+    sequence: pick(obj.sequence),
+    soundguess: pick(obj.soundguess),
+  };
+}
+
+function mergeSolvedMaps(a: SolvedQuestMap, b: SolvedQuestMap): SolvedQuestMap {
+  const u = (x: string[], y: string[]) => Array.from(new Set([...x, ...y]));
+  return {
+    quiz: u(a.quiz, b.quiz),
+    baichoi: u(a.baichoi, b.baichoi),
+    vigiam: u(a.vigiam, b.vigiam),
+    sequence: u(a.sequence, b.sequence),
+    soundguess: u(a.soundguess, b.soundguess),
+  };
+}
+
+function createRandomSessionId(): string {
+  const randomId =
+    typeof window !== "undefined" &&
+    typeof window.crypto?.randomUUID === "function"
+      ? window.crypto.randomUUID()
+      : Math.random().toString(36).slice(2, 14);
+  return `student-${randomId}`;
+}
 
 let fallbackSessionId: string | null = null;
 
@@ -151,7 +213,13 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     "quang-ngai",
   ]);
   const [unlockedBadges, setUnlockedBadges] = useState<string[]>([]);
+  const [solvedQuests, setSolvedQuests] =
+    useState<SolvedQuestMap>(EMPTY_SOLVED_QUESTS);
+  const solvedQuestsRef = useRef<SolvedQuestMap>(EMPTY_SOLVED_QUESTS);
   const [score, setScore] = useState<number>(0);
+  const [learnerName, setLearnerName] = useState<string>("");
+  const [learnerUnit, setLearnerUnit] = useState<string>("");
+  const [learnerPublicId, setLearnerPublicId] = useState<string>("");
 
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
   const [lowSpecMode, setLowSpecMode] = useState<boolean>(false);
@@ -379,6 +447,18 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
   // 1. Tải toàn bộ dữ liệu 11 địa phương & tiến trình người học từ MongoDB khi khởi động
   useEffect(() => {
     async function initFromMongo() {
+      let localSolved = EMPTY_SOLVED_QUESTS;
+      try {
+        const rawSolved = window.localStorage.getItem(SOLVED_STORAGE_KEY);
+        if (rawSolved) {
+          localSolved = normalizeSolvedMap(JSON.parse(rawSolved));
+          solvedQuestsRef.current = localSolved;
+          setSolvedQuests(localSolved);
+        }
+      } catch {
+        /* bỏ qua */
+      }
+
       await refreshFromMongoDB();
       try {
         const sid = getOrCreateSessionId();
@@ -398,6 +478,24 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
           if (Array.isArray(p.unlockedBadges))
             setUnlockedBadges(p.unlockedBadges);
           if (typeof p.score === "number") setScore(p.score);
+          if (typeof p.learnerName === "string") setLearnerName(p.learnerName);
+          if (typeof p.learnerUnit === "string") setLearnerUnit(p.learnerUnit);
+          if (typeof p.publicId === "string") setLearnerPublicId(p.publicId);
+
+          const mergedSolved = mergeSolvedMaps(
+            localSolved,
+            normalizeSolvedMap(p.solvedQuests)
+          );
+          solvedQuestsRef.current = mergedSolved;
+          setSolvedQuests(mergedSolved);
+          try {
+            window.localStorage.setItem(
+              SOLVED_STORAGE_KEY,
+              JSON.stringify(mergedSolved)
+            );
+          } catch {
+            /* bỏ qua */
+          }
         }
       } catch {
         // Fallback nếu chưa có bản ghi tiến trình
@@ -422,9 +520,17 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
           visitedProvinces,
           discoveredArtifacts,
           unlockedBadges,
+          solvedQuests,
           score,
         }),
-      }).catch(() => {});
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.ok && typeof data.progress?.publicId === "string") {
+            setLearnerPublicId(data.progress.publicId);
+          }
+        })
+        .catch(() => {});
     }, 400);
 
     return () => clearTimeout(timer);
@@ -433,6 +539,7 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     visitedProvinces,
     discoveredArtifacts,
     unlockedBadges,
+    solvedQuests,
     score,
   ]);
 
@@ -565,6 +672,12 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
     if (craftCostume >= 5) earned.push("badge-craft-keeper");
     if (visitedProvinces.length >= 11) earned.push("badge-traveler-11");
     if (discoveredArtifacts.length >= 15) earned.push("badge-master");
+    if (solvedQuests.baichoi.length >= 1) earned.push("badge-baichoi");
+    if (solvedQuests.baichoi.length >= 3) earned.push("badge-baichoi-master");
+    if (solvedQuests.vigiam.length >= 2) earned.push("badge-vigiam");
+    if (solvedQuests.soundguess.length >= 3) earned.push("badge-sound-ear");
+    if (solvedQuests.sequence.length >= 2) earned.push("badge-sequence");
+    if (solvedQuests.quiz.length >= 6) earned.push("badge-quiz-scholar");
 
     setUnlockedBadges((prev) => {
       const next = [...prev];
@@ -580,7 +693,182 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
       }
       return next.length === prev.length ? prev : next;
     });
-  }, [discoveredArtifacts, visitedProvinces, provinces]);
+  }, [discoveredArtifacts, visitedProvinces, provinces, solvedQuests]);
+
+  const markQuestItemSolved = (
+    bucket: keyof SolvedQuestMap,
+    itemId: string
+  ): { isFirstTime: boolean; nextCount: number } => {
+    const cur = solvedQuestsRef.current[bucket] || [];
+    if (cur.includes(itemId)) {
+      return { isFirstTime: false, nextCount: cur.length };
+    }
+    const nextList = [...cur, itemId];
+    const nextMap: SolvedQuestMap = {
+      ...solvedQuestsRef.current,
+      [bucket]: nextList,
+    };
+    solvedQuestsRef.current = nextMap;
+    setSolvedQuests(nextMap);
+    try {
+      window.localStorage.setItem(SOLVED_STORAGE_KEY, JSON.stringify(nextMap));
+    } catch {
+      /* bỏ qua */
+    }
+    return { isFirstTime: true, nextCount: nextList.length };
+  };
+
+  const applyProgressPayload = (p: Record<string, unknown>) => {
+    if (typeof p.sessionId === "string" && p.sessionId.length >= 6) {
+      fallbackSessionId = p.sessionId;
+      try {
+        window.localStorage.setItem(SESSION_KEY, p.sessionId);
+      } catch {
+        /* bỏ qua */
+      }
+    }
+    if (typeof p.learnerName === "string") setLearnerName(p.learnerName);
+    if (typeof p.learnerUnit === "string") setLearnerUnit(p.learnerUnit);
+    if (typeof p.publicId === "string") setLearnerPublicId(p.publicId);
+    if (typeof p.selectedCharacterId === "string" && p.selectedCharacterId) {
+      setSelectedCharacterIdState(p.selectedCharacterId);
+    }
+    if (Array.isArray(p.visitedProvinces) && p.visitedProvinces.length > 0) {
+      setVisitedProvinces(p.visitedProvinces as string[]);
+    }
+    if (Array.isArray(p.discoveredArtifacts)) {
+      setDiscoveredArtifacts(p.discoveredArtifacts as string[]);
+    }
+    if (Array.isArray(p.unlockedBadges)) {
+      setUnlockedBadges(p.unlockedBadges as string[]);
+    }
+    if (typeof p.score === "number") {
+      setScore(p.score);
+    }
+    if (p.solvedQuests) {
+      const normalized = normalizeSolvedMap(p.solvedQuests);
+      solvedQuestsRef.current = normalized;
+      setSolvedQuests(normalized);
+      try {
+        window.localStorage.setItem(
+          SOLVED_STORAGE_KEY,
+          JSON.stringify(normalized)
+        );
+      } catch {
+        /* bỏ qua */
+      }
+    }
+  };
+
+  const saveLearnerProfile = async (input: {
+    learnerName: string;
+    learnerUnit: string;
+    pin: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const sid = getOrCreateSessionId();
+      const res = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_profile",
+          sessionId: sid,
+          learnerName: input.learnerName,
+          learnerUnit: input.learnerUnit,
+          pin: input.pin,
+          selectedCharacterId,
+          visitedProvinces,
+          discoveredArtifacts,
+          unlockedBadges,
+          solvedQuests: solvedQuestsRef.current,
+          score,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: data.error || "Không thể lưu hồ sơ." };
+      }
+      if (data.progress) {
+        applyProgressPayload(data.progress);
+      }
+      playSoundWithSubtitle(
+        "imperial-bell",
+        `Đã lưu hồ sơ "${input.learnerName}" lên đám mây Hồn Việt 3D!`,
+        "Hồ sơ Người Giữ Hồn Di Sản"
+      );
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Lỗi kết nối máy chủ khi lưu hồ sơ." };
+    }
+  };
+
+  const loginLearnerProfile = async (input: {
+    learnerName: string;
+    pin: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const sid = getOrCreateSessionId();
+      const res = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login_profile",
+          learnerName: input.learnerName,
+          pin: input.pin,
+          guestSessionId: sid,
+          isCurrentAnonymous: !learnerName,
+          visitedProvinces,
+          discoveredArtifacts,
+          unlockedBadges,
+          solvedQuests: solvedQuestsRef.current,
+          score,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return {
+          ok: false,
+          error: data.error || "Không tìm thấy hồ sơ hoặc sai mã PIN.",
+        };
+      }
+      if (data.progress) {
+        applyProgressPayload(data.progress);
+      }
+      playSoundWithSubtitle(
+        "imperial-bell",
+        `Chào mừng trở lại, ${data.progress?.learnerName || input.learnerName}! Đã khôi phục tiến độ.`,
+        "Hồ sơ Người Giữ Hồn Di Sản"
+      );
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Lỗi kết nối máy chủ khi mở hồ sơ." };
+    }
+  };
+
+  const logoutLearnerProfile = () => {
+    const freshSid = createRandomSessionId();
+    fallbackSessionId = freshSid;
+    try {
+      window.localStorage.setItem(SESSION_KEY, freshSid);
+      window.localStorage.removeItem(SOLVED_STORAGE_KEY);
+    } catch {
+      /* bỏ qua */
+    }
+    solvedQuestsRef.current = { ...EMPTY_SOLVED_QUESTS };
+    setSolvedQuests({ ...EMPTY_SOLVED_QUESTS });
+    setLearnerName("");
+    setLearnerUnit("");
+    setLearnerPublicId("");
+    setDiscoveredArtifacts([]);
+    setVisitedProvinces(["quang-ngai"]);
+    setUnlockedBadges([]);
+    setScore(0);
+    playSoundWithSubtitle(
+      "imperial-bell",
+      "Đã chuyển sang phiên người chơi mới.",
+      "Hồ sơ Người Giữ Hồn Di Sản"
+    );
+  };
 
   const addScore = (pts: number) => {
     setScore((prev) => prev + pts);
@@ -650,7 +938,15 @@ export function HeritageProvider({ children }: { children: React.ReactNode }) {
         discoveredArtifacts,
         visitedProvinces,
         unlockedBadges,
+        solvedQuests,
         score,
+        learnerName,
+        learnerUnit,
+        learnerPublicId,
+        markQuestItemSolved,
+        saveLearnerProfile,
+        loginLearnerProfile,
+        logoutLearnerProfile,
         audioEnabled,
         toggleAudio,
         lowSpecMode,

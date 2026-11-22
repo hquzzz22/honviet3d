@@ -87,6 +87,8 @@ interface SurveyRecord {
 
 interface ProgressRecord {
   sessionId: string;
+  learnerName?: string;
+  learnerUnit?: string;
   selectedCharacterId: string;
   visitedProvinces: string[];
   discoveredArtifacts: string[];
@@ -623,6 +625,8 @@ export default function AdminDashboardPage() {
       [],
       [
         "STT",
+        "Họ và tên người học",
+        "Lớp / Trường / Đơn vị",
         "Mã phiên (Session ID)",
         "Nhân vật đồng hành",
         "Số tỉnh đã đến",
@@ -640,6 +644,8 @@ export default function AdminDashboardPage() {
         .join("; ");
       rows.push([
         idx + 1,
+        u.learnerName?.trim() || "Khách chưa ghi danh",
+        u.learnerUnit?.trim() || "",
         u.sessionId,
         u.selectedCharacterId,
         u.visitedProvinces?.length || 0,
@@ -2314,51 +2320,82 @@ export default function AdminDashboardPage() {
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="border-b border-slate-800 text-slate-400 uppercase">
-                            <th className="py-2.5 px-3">Mã Phiên (Session ID)</th>
-                            <th className="py-2.5 px-3">Nhân vật</th>
+                            <th className="py-2.5 px-3">Học sinh / Người học</th>
+                            <th className="py-2.5 px-3">Lớp / Đơn vị</th>
                             <th className="py-2.5 px-3">Tỉnh đã đến</th>
                             <th className="py-2.5 px-3">Hiện vật mở khóa</th>
                             <th className="py-2.5 px-3">Huy hiệu</th>
                             <th className="py-2.5 px-3">Điểm số</th>
+                            <th className="py-2.5 px-3">Cập nhật</th>
                             <th className="py-2.5 px-3 text-right">Thao tác</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800">
-                          {userProgress.map((u) => (
-                            <tr key={u.sessionId}>
-                              <td className="py-2.5 px-3 font-mono text-amber-300">
-                                {u.sessionId}
-                              </td>
-                              <td className="py-2.5 px-3 text-slate-300">
-                                {u.selectedCharacterId}
-                              </td>
-                              <td className="py-2.5 px-3 text-white font-semibold">
-                                {u.visitedProvinces?.length || 0} tỉnh
-                              </td>
-                              <td className="py-2.5 px-3 text-emerald-400 font-semibold">
-                                {u.discoveredArtifacts?.length || 0} hiện vật
-                              </td>
-                              <td className="py-2.5 px-3 text-purple-300">
-                                {u.unlockedBadges?.length || 0} huy hiệu
-                              </td>
-                              <td className="py-2.5 px-3 font-bold text-amber-400">
-                                {u.score} điểm
-                              </td>
-                              <td className="py-2.5 px-3 text-right">
-                                <button
-                                  onClick={async () => {
-                                    await postAdminAction("delete_progress", {
-                                      sessionId: u.sessionId,
-                                    });
-                                    fetchAdminData();
-                                  }}
-                                  className="text-red-400 hover:underline"
-                                >
-                                  Xóa
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
+                          {userProgress.map((u) => {
+                            const hasName = Boolean(u.learnerName?.trim());
+                            return (
+                              <tr key={u.sessionId}>
+                                <td className="py-2.5 px-3">
+                                  {hasName ? (
+                                    <div>
+                                      <div className="font-bold text-emerald-300">
+                                        {u.learnerName}
+                                      </div>
+                                      <div className="font-mono text-[10px] text-slate-500">
+                                        {u.sessionId.slice(0, 18)}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div>
+                                      <span className="text-slate-400">
+                                        Khách chưa ghi danh
+                                      </span>
+                                      <div className="font-mono text-[10px] text-amber-300/80">
+                                        {u.sessionId}
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-300">
+                                  {u.learnerUnit?.trim() || (
+                                    <span className="text-slate-600">—</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-white font-semibold">
+                                  {u.visitedProvinces?.length || 0} tỉnh
+                                </td>
+                                <td className="py-2.5 px-3 text-emerald-400 font-semibold">
+                                  {u.discoveredArtifacts?.length || 0} hiện vật
+                                </td>
+                                <td className="py-2.5 px-3 text-purple-300">
+                                  {u.unlockedBadges?.length || 0} huy hiệu
+                                </td>
+                                <td className="py-2.5 px-3 font-bold text-amber-400">
+                                  {u.score} điểm
+                                </td>
+                                <td className="py-2.5 px-3 text-[11px] text-slate-400">
+                                  {u.updatedAt
+                                    ? new Date(u.updatedAt).toLocaleString(
+                                        "vi-VN"
+                                      )
+                                    : "—"}
+                                </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  <button
+                                    onClick={async () => {
+                                      await postAdminAction("delete_progress", {
+                                        sessionId: u.sessionId,
+                                      });
+                                      fetchAdminData();
+                                    }}
+                                    className="text-red-400 hover:underline"
+                                  >
+                                    Xóa
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

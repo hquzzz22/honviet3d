@@ -9,8 +9,14 @@ import {
   SEQUENCE_CHALLENGES,
   VI_GIAM_ROUNDS,
 } from "@/data/quests";
-import { BadgeCategory, BadgeItem, BadgeTier } from "@/types/heritage";
+import {
+  BadgeCategory,
+  BadgeItem,
+  BadgeTier,
+  LeaderboardEntry,
+} from "@/types/heritage";
 import { HeritageBadgeEmblem } from "@/components/quests/HeritageBadgeEmblem";
+import { LearnerProfileModal } from "@/components/quests/LearnerProfileModal";
 import {
   ArrowDown,
   ArrowRight,
@@ -21,32 +27,21 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Crown,
   HelpCircle,
+  LogIn,
+  LogOut,
+  Medal,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Trophy,
+  UserCheck,
+  UserPlus,
   Volume2,
 } from "lucide-react";
 
 type QuestMode = "quiz" | "baichoi" | "vigiam" | "sequence" | "soundguess";
-
-interface SolvedQuestState {
-  quiz: string[];
-  baichoi: string[];
-  vigiam: string[];
-  sequence: string[];
-  soundguess: string[];
-}
-
-const SOLVED_STORAGE_KEY = "HONVIET3D_QUEST_SOLVED_V1";
-
-const EMPTY_SOLVED: SolvedQuestState = {
-  quiz: [],
-  baichoi: [],
-  vigiam: [],
-  sequence: [],
-  soundguess: [],
-};
 
 const SOUND_SAMPLES = [
   {
@@ -188,15 +183,26 @@ export function QuestsHubSection() {
     visitedProvinces,
     unlockedBadges,
     unlockBadge,
+    solvedQuests: solved,
+    markQuestItemSolved: markSolved,
+    learnerName,
+    learnerUnit,
+    learnerPublicId,
+    logoutLearnerProfile,
     selectProvince,
     playSoundWithSubtitle,
   } = useHeritage();
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [showGuide, setShowGuide] = useState<boolean>(true);
+  const [profileModal, setProfileModal] = useState<{
+    open: boolean;
+    tab: "save" | "login";
+  }>({ open: false, tab: "save" });
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [loadingBoard, setLoadingBoard] = useState<boolean>(false);
 
   const [mode, setMode] = useState<QuestMode>("quiz");
-  const [solved, setSolved] = useState<SolvedQuestState>(EMPTY_SOLVED);
 
   const [quizIdx, setQuizIdx] = useState(0);
   const [selectedAns, setSelectedAns] = useState<number | null>(null);
@@ -229,48 +235,29 @@ export function QuestsHubSection() {
     "all" | "unlocked" | "locked"
   >("all");
 
-  // Đọc tiến độ các câu đã giải từ localStorage
-  useEffect(() => {
+  const fetchLeaderboard = async () => {
+    setLoadingBoard(true);
     try {
-      const raw = window.localStorage.getItem(SOLVED_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setSolved({
-          quiz: Array.isArray(parsed?.quiz) ? parsed.quiz : [],
-          baichoi: Array.isArray(parsed?.baichoi) ? parsed.baichoi : [],
-          vigiam: Array.isArray(parsed?.vigiam) ? parsed.vigiam : [],
-          sequence: Array.isArray(parsed?.sequence) ? parsed.sequence : [],
-          soundguess: Array.isArray(parsed?.soundguess)
-            ? parsed.soundguess
-            : [],
-        });
+      const res = await fetch("/api/progress?leaderboard=1", {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && Array.isArray(data.leaderboard)) {
+        setLeaderboard(data.leaderboard);
       }
     } catch {
-      /* bỏ qua nếu trình duyệt chặn storage */
-    }
-  }, []);
-
-  const markSolved = (
-    bucket: keyof SolvedQuestState,
-    itemId: string
-  ): { isFirstTime: boolean; nextCount: number } => {
-    const currentList = solved[bucket];
-    if (currentList.includes(itemId)) {
-      return { isFirstTime: false, nextCount: currentList.length };
-    }
-    const nextList = [...currentList, itemId];
-    const nextState = { ...solved, [bucket]: nextList };
-    setSolved(nextState);
-    try {
-      window.localStorage.setItem(
-        SOLVED_STORAGE_KEY,
-        JSON.stringify(nextState)
-      );
-    } catch {
       /* bỏ qua */
+    } finally {
+      setLoadingBoard(false);
     }
-    return { isFirstTime: true, nextCount: nextList.length };
   };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchLeaderboard();
+    }, 550);
+    return () => clearTimeout(timer);
+  }, [score, unlockedBadges.length, learnerName]);
 
   const activeQuizList = quizBank.length > 0 ? quizBank : [];
   const currentQuiz = activeQuizList[quizIdx % Math.max(1, activeQuizList.length)];
@@ -631,6 +618,89 @@ export function QuestsHubSection() {
               <ChevronDown className="w-3.5 h-3.5" />
             )}
           </button>
+        </div>
+
+        {/* THANH ĐỊNH DANH HỒ SƠ HỌC TẬP ĐA THIẾT BỊ (TÊN + MÃ PIN 4 SỐ) */}
+        <div
+          className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            learnerName
+              ? "border-emerald-400/35 bg-emerald-500/10"
+              : "border-amber-400/35 bg-amber-400/[0.08]"
+          }`}
+        >
+          {learnerName ? (
+            <>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-400/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+                  <UserCheck className="w-5 h-5 text-emerald-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-emerald-200 truncate">
+                      Hồ sơ đang lưu: {learnerName}
+                    </span>
+                    {learnerUnit && (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-900/80 border border-white/10 text-stone-300">
+                        {learnerUnit}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-stone-300 mt-0.5">
+                    Tiến độ, điểm số và huy hiệu của bạn tự động đồng bộ đám mây — có thể mở lại trên điện thoại hoặc máy tính khác bằng Mã PIN.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setProfileModal({ open: true, tab: "save" })}
+                  className="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-xs font-bold text-amber-200 transition"
+                >
+                  Sửa hồ sơ / Đổi PIN
+                </button>
+                <button
+                  type="button"
+                  onClick={logoutLearnerProfile}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-rose-500/20 border border-white/15 hover:border-rose-400/40 text-xs font-semibold text-stone-300 hover:text-rose-200 transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Đổi người chơi
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+                  <UserPlus className="w-5 h-5 text-amber-300" />
+                </div>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold text-amber-200">
+                    Bạn đang chơi ở chế độ Khách tạm trên trình duyệt này
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-stone-300 mt-0.5 leading-relaxed">
+                    Hãy bấm <strong>Lưu Hồ Sơ (Họ tên + Mã PIN 4 số)</strong> để ghi tên lên{" "}
+                    <strong>Bảng Vàng Xếp Hạng</strong> và mở lại tiến độ trên mọi thiết bị!
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setProfileModal({ open: true, tab: "save" })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow transition"
+                >
+                  <UserPlus className="w-3.5 h-3.5" /> Tạo / Lưu Hồ Sơ (PIN)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileModal({ open: true, tab: "login" })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition"
+                >
+                  <LogIn className="w-3.5 h-3.5" /> Mở lại hồ sơ đã có
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         {/* 4 Ô CHỈ SỐ TIẾN ĐỘ CÁ NHÂN */}
@@ -1735,6 +1805,188 @@ export function QuestsHubSection() {
           </div>
         )}
       </div>
+
+      {/* ====================================================================
+          4. BẢNG VÀNG XẾP HẠNG NGƯỜI GIỮ HỒN DI SẢN
+          ==================================================================== */}
+      <div className="space-y-4 sm:space-y-5 pt-4 sm:pt-6 border-t border-white/10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              <Crown className="w-4 h-4" /> Vinh danh thành tích học tập
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-dongson-light">
+              Bảng Vàng Người Giữ Hồn Di Sản
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-400">
+              Xếp hạng trực tiếp theo tổng điểm tích lũy, số huy hiệu mở khóa và hành trình khám phá 11 địa phương.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!learnerName && (
+              <button
+                type="button"
+                onClick={() => setProfileModal({ open: true, tab: "save" })}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs px-3.5 py-2 transition"
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Ghi danh tên bạn lên Bảng Vàng
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void fetchLeaderboard()}
+              disabled={loadingBoard}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-lacquer-900 hover:bg-slate-800 border border-stone-700 px-3 py-2 text-xs font-semibold text-stone-300 transition disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loadingBoard ? "animate-spin" : ""}`}
+              />
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </div>
+
+        {leaderboard.length === 0 ? (
+          <div className="rounded-2xl border border-stone-800 bg-lacquer-900/60 p-8 text-center space-y-3">
+            <Medal className="w-9 h-9 text-amber-300 mx-auto" />
+            <p className="text-sm text-stone-300">
+              Hãy là người đầu tiên ghi danh tên mình lên Bảng Vàng Người Giữ Hồn Di Sản!
+            </p>
+            <button
+              type="button"
+              onClick={() => setProfileModal({ open: true, tab: "save" })}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2.5"
+            >
+              <UserPlus className="w-4 h-4" /> Lưu Hồ Sơ Ngay
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dongson/35 bg-lacquer-900 overflow-hidden shadow-xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 bg-slate-950/70 text-[11px] uppercase tracking-wider text-stone-400">
+                    <th className="py-3 px-3.5 sm:px-5 w-16">Hạng</th>
+                    <th className="py-3 px-3.5">Người Giữ Hồn Di Sản</th>
+                    <th className="py-3 px-3.5 hidden md:table-cell">Lớp / Đơn vị</th>
+                    <th className="py-3 px-3.5 text-center">Huy hiệu</th>
+                    <th className="py-3 px-3.5 text-center hidden sm:table-cell">
+                      Hiện vật
+                    </th>
+                    <th className="py-3 px-3.5 sm:px-5 text-right">Tổng điểm</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {leaderboard.slice(0, 10).map((entry, idx) => {
+                    const rank = idx + 1;
+                    const isMe =
+                      Boolean(learnerPublicId) &&
+                      entry.publicId === learnerPublicId;
+                    const rankBadge =
+                      rank === 1
+                        ? "🥇"
+                        : rank === 2
+                        ? "🥈"
+                        : rank === 3
+                        ? "🥉"
+                        : `#${rank}`;
+
+                    return (
+                      <tr
+                        key={entry.publicId}
+                        className={`transition ${
+                          isMe
+                            ? "bg-amber-400/[0.11]"
+                            : rank <= 3
+                            ? "bg-white/[0.02]"
+                            : "hover:bg-white/[0.02]"
+                        }`}
+                      >
+                        <td className="py-3 px-3.5 sm:px-5 font-display font-bold text-base">
+                          <span
+                            className={
+                              rank === 1
+                                ? "text-yellow-300"
+                                : rank === 2
+                                ? "text-slate-200"
+                                : rank === 3
+                                ? "text-amber-400"
+                                : "text-stone-400 text-xs font-sans"
+                            }
+                          >
+                            {rankBadge}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`font-bold ${
+                                entry.isNamed
+                                  ? "text-stone-100"
+                                  : "text-stone-400 italic"
+                              }`}
+                            >
+                              {entry.learnerName}
+                            </span>
+                            {isMe && (
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">
+                                Bạn
+                              </span>
+                            )}
+                            {isMe && !entry.isNamed && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProfileModal({ open: true, tab: "save" })
+                                }
+                                className="text-[11px] font-bold text-amber-300 underline hover:text-amber-200"
+                              >
+                                Ghi tên thật →
+                              </button>
+                            )}
+                          </div>
+                          {entry.learnerUnit && (
+                            <div className="text-[11px] text-stone-400 md:hidden mt-0.5">
+                              {entry.learnerUnit}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-xs text-stone-300 hidden md:table-cell">
+                          {entry.learnerUnit || (
+                            <span className="text-stone-600">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-bold text-xs">
+                            {entry.badgeCount}/{BADGES.length}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3.5 text-center text-xs text-stone-300 hidden sm:table-cell">
+                          {entry.artifactCount}/{totalArtifacts}
+                        </td>
+                        <td className="py-3 px-3.5 sm:px-5 text-right font-display font-bold text-base text-amber-300">
+                          {entry.score}{" "}
+                          <span className="text-[11px] font-sans font-normal text-stone-400">
+                            điểm
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <LearnerProfileModal
+        open={profileModal.open}
+        initialTab={profileModal.tab}
+        onClose={() => setProfileModal((prev) => ({ ...prev, open: false }))}
+        onSuccess={() => void fetchLeaderboard()}
+      />
     </div>
   );
 }

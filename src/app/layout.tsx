@@ -19,8 +19,26 @@ export const metadata: Metadata = {
   description:
     "Nền tảng trải nghiệm và tương tác số giới thiệu lễ hội, phong tục và di sản văn hóa 11 địa phương miền Trung và Tây Nguyên. Dự án KHKT của Huỳnh Ngọc Duy và Phạm Nguyễn Bảo Hân – Trường THPT Kon Tum.",
   applicationName: "Hồn Việt 3D",
+  verification: {
+    google: "JEK7EYmkm9mhNxcR5jV6OGrmQbHY2wDY-D1InGsap_g",
+  },
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
   keywords: [
     "Hồn Việt 3D",
+    "Khám phá Hồn Việt",
     "di sản văn hóa",
     "Miền Trung",
     "Tây Nguyên",
@@ -46,6 +64,38 @@ export const metadata: Metadata = {
   },
 };
 
+const SITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://khamphahonviet.com/#website",
+      url: "https://khamphahonviet.com/",
+      name: "HỒN VIỆT 3D – Khám Phá Hồn Việt",
+      inLanguage: "vi-VN",
+      description:
+        "Không gian trải nghiệm tương tác 360° và bảo tàng hiện vật số giới thiệu lễ hội, phong tục và di sản văn hóa 11 địa phương miền Trung và Tây Nguyên.",
+      publisher: { "@id": "https://khamphahonviet.com/#project" },
+    },
+    {
+      "@type": "CreativeWork",
+      "@id": "https://khamphahonviet.com/#project",
+      name: "HỒN VIỆT 3D – Hành trình khám phá Miền Trung và Tây Nguyên",
+      url: "https://khamphahonviet.com/",
+      inLanguage: "vi-VN",
+      educationalUse: "Bảo tồn và giáo dục di sản văn hóa Việt Nam",
+      creator: [
+        { "@type": "Person", name: "Huỳnh Ngọc Duy" },
+        { "@type": "Person", name: "Phạm Nguyễn Bảo Hân" },
+      ],
+      sourceOrganization: {
+        "@type": "EducationalOrganization",
+        name: "Trường THPT Kon Tum",
+      },
+    },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -54,6 +104,10 @@ export default function RootLayout({
   return (
     <html lang="vi" className={beVietnamPro.variable}>
       <body className="font-sans antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
+        />
         <HeritageProvider>
           {children}
           <HeritageChatbot />

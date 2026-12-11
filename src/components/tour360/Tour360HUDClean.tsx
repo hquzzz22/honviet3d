@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, ChevronLeft, ChevronRight, Home, Landmark, Layers, Menu, Moon, Sun, Trophy, Volume2, VolumeX, X } from "lucide-react";
-import { PROVINCE_LANDMARK_IMAGES } from "@/lib/landmark-images";
+import { OVERVIEW_HERO_IMAGE, PROVINCE_LANDMARK_IMAGES } from "@/lib/landmark-images";
 import { useHeritage } from "@/context/HeritageContext";
 
 type Props = { isOverviewMode: boolean; setIsOverviewMode: (value: boolean) => void; isNight: boolean; setIsNight: React.Dispatch<React.SetStateAction<boolean>> };
@@ -27,7 +27,7 @@ export function Tour360HUD({ isOverviewMode, setIsOverviewMode, isNight, setIsNi
         <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto sm:gap-2">
           {visibleProvinces.map((province) => (
             <button key={province.id} onClick={() => { selectProvince(province.id, true); setIsOverviewMode(false); }} aria-current={!isOverviewMode && activeProvince.id === province.id ? "true" : undefined} className={`group relative h-14 min-w-[82px] flex-1 overflow-hidden rounded-xl border text-left sm:h-[4.25rem] sm:min-w-[105px] ${!isOverviewMode && activeProvince.id === province.id ? "border-amber-200 ring-1 ring-amber-200/50" : "border-white/15 hover:border-white/40"}`}>
-              <img src={PROVINCE_LANDMARK_IMAGES[province.id]?.thumb || "/images/landmarks/overview.jpg"} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-300 group-hover:scale-105" />
+              <img src={PROVINCE_LANDMARK_IMAGES[province.id]?.thumb || OVERVIEW_HERO_IMAGE} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-300 group-hover:scale-105" />
               <span className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/20 to-transparent" />
               <span className="absolute inset-x-1.5 bottom-1 line-clamp-1 text-center text-[10px] font-semibold text-white sm:text-xs">{province.name}</span>
             </button>

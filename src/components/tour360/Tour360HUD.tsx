@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { ModernCategoryIcon } from "@/components/visuals/ModernCategoryIcon";
 import {
+  OVERVIEW_HERO_IMAGE,
   PROVINCE_LANDMARK_IMAGES,
   getArtifactPhoto,
 } from "@/lib/landmark-images";
@@ -411,7 +412,7 @@ export function Tour360HUD({
                     !isOverviewMode && prov.id === activeProvince.id;
                   const thumbUrl =
                     PROVINCE_LANDMARK_IMAGES[prov.id]?.thumb ||
-                    "/images/landmarks/overview.jpg";
+                    OVERVIEW_HERO_IMAGE;
                   return (
                     <button
                       key={prov.id}

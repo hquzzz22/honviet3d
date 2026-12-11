@@ -2582,7 +2582,7 @@ export default function AdminDashboardPage() {
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="/images/landmarks/quang-ngai.jpg hoặc URL ảnh"
+                    placeholder="https://cdn.khamphahonviet.com/honviet3d/images/..."
                     value={editingProvince.heroImage || ""}
                     onChange={(e) =>
                       setEditingProvince({

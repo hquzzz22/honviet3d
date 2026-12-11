@@ -1,9 +1,21 @@
 /**
- * Kho hình ảnh địa danh & di sản văn hóa thực tế (Độ phân giải cao)
+ * Kho hình ảnh địa danh & di sản văn hóa thực tế (Độ phân giải cao, WebP trên Cloudflare R2 CDN)
  * Phục vụ giao diện Smart Tourism & Bảo tàng Số HỒN VIỆT 3D
  */
 
-export const OVERVIEW_HERO_IMAGE = "/images/landmarks/overview.jpg";
+const CDN_LANDMARKS_BASE = "https://cdn.khamphahonviet.com/honviet3d/images/landmarks";
+
+export const OVERVIEW_HERO_IMAGE = `${CDN_LANDMARKS_BASE}/overview.webp`;
+
+function normalizeLandmarkUrl(url?: string): string | undefined {
+  const trimmed = url?.trim();
+  if (!trimmed) return undefined;
+  const legacyMatch = trimmed.match(/^\/images\/landmarks\/([^/?#]+)\.(jpg|jpeg|png|webp)$/i);
+  if (legacyMatch) {
+    return `${CDN_LANDMARKS_BASE}/${legacyMatch[1]}.webp`;
+  }
+  return trimmed;
+}
 
 export const PROVINCE_LANDMARK_IMAGES: Record<
   string,
@@ -24,13 +36,13 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
     caption: "Không gian văn hóa tâm linh Lễ hội Chùa Ông Núi – Chùa Linh Phong (Gia Lai)",
   },
   "dak-lak": {
-    hero: "/images/landmarks/dak-lak.jpg",
-    thumb: "/images/landmarks/dak-lak.jpg",
+    hero: `${CDN_LANDMARKS_BASE}/dak-lak.webp`,
+    thumb: `${CDN_LANDMARKS_BASE}/dak-lak.webp`,
     caption: "Không gian Nhà dài truyền thống & Bến nước buôn làng Ê Đê (Đắk Lắk)",
   },
   "lam-dong": {
-    hero: "/images/landmarks/lam-dong.jpg",
-    thumb: "/images/landmarks/lam-dong.jpg",
+    hero: `${CDN_LANDMARKS_BASE}/lam-dong.webp`,
+    thumb: `${CDN_LANDMARKS_BASE}/lam-dong.webp`,
     caption: "Không gian văn hóa K’Ho, Mạ, Churu trên cao nguyên Lâm Đồng",
   },
   "thanh-hoa": {
@@ -71,13 +83,11 @@ export const PROVINCE_LANDMARK_IMAGES: Record<
 };
 
 export function getProvinceImage(provinceId: string, customHeroImage?: string): string {
-  if (customHeroImage && customHeroImage.trim().length > 0) {
-    return customHeroImage;
+  const normalized = normalizeLandmarkUrl(customHeroImage);
+  if (normalized) {
+    return normalized;
   }
-  return (
-    PROVINCE_LANDMARK_IMAGES[provinceId]?.hero ||
-    "/images/landmarks/overview.jpg"
-  );
+  return PROVINCE_LANDMARK_IMAGES[provinceId]?.hero || OVERVIEW_HERO_IMAGE;
 }
 
 export function getProvinceThumb(
@@ -85,16 +95,18 @@ export function getProvinceThumb(
   customThumbImage?: string,
   customHeroImage?: string
 ): string {
-  if (customThumbImage && customThumbImage.trim().length > 0) {
-    return customThumbImage;
+  const normalizedThumb = normalizeLandmarkUrl(customThumbImage);
+  if (normalizedThumb) {
+    return normalizedThumb;
   }
-  if (customHeroImage && customHeroImage.trim().length > 0) {
-    return customHeroImage;
+  const normalizedHero = normalizeLandmarkUrl(customHeroImage);
+  if (normalizedHero) {
+    return normalizedHero;
   }
   return (
     PROVINCE_LANDMARK_IMAGES[provinceId]?.thumb ||
     PROVINCE_LANDMARK_IMAGES[provinceId]?.hero ||
-    "/images/landmarks/overview.jpg"
+    OVERVIEW_HERO_IMAGE
   );
 }
 
@@ -104,33 +116,34 @@ export function getArtifactPhoto(
   provinceId: string,
   customImageUrl?: string
 ): string {
-  if (customImageUrl && customImageUrl.trim().length > 0) {
-    return customImageUrl;
+  const normalized = normalizeLandmarkUrl(customImageUrl);
+  if (normalized) {
+    return normalized;
   }
   if (
     artifactId.includes("trang-phuc") &&
     provinceId === "quang-ngai"
   ) {
-    return "/images/landmarks/xodang-costume.jpg";
+    return `${CDN_LANDMARKS_BASE}/xodang-costume.webp`;
   }
-  if (visualType === "nha-rong") return "/images/landmarks/quang-ngai.jpg";
+  if (visualType === "nha-rong") return `${CDN_LANDMARKS_BASE}/quang-ngai.webp`;
   if (visualType === "nha-dai" || visualType === "kpan-bench")
-    return "/images/landmarks/dak-lak.jpg";
-  if (visualType === "wine-jar") return "/images/landmarks/ruou-can.png";
-  if (visualType === "rice-sheaf") return "/images/landmarks/lua-chin.jpg";
+    return `${CDN_LANDMARKS_BASE}/dak-lak.webp`;
+  if (visualType === "wine-jar") return `${CDN_LANDMARKS_BASE}/ruou-can.webp`;
+  if (visualType === "rice-sheaf") return `${CDN_LANDMARKS_BASE}/lua-chin.webp`;
   if (visualType === "bamboo-basket" || visualType === "cay-neu")
-    return "/images/landmarks/tre-vietnam.jpg";
+    return `${CDN_LANDMARKS_BASE}/tre-vietnam.webp`;
   if (visualType === "zither-instrument")
-    return "/images/landmarks/dan-tranh.jpg";
-  if (visualType === "baichoi-cards") return "/images/landmarks/da-nang.jpg";
-  if (visualType === "cham-tower") return "/images/landmarks/khanh-hoa.jpg";
+    return `${CDN_LANDMARKS_BASE}/dan-tranh.webp`;
+  if (visualType === "baichoi-cards") return `${CDN_LANDMARKS_BASE}/da-nang.webp`;
+  if (visualType === "cham-tower") return `${CDN_LANDMARKS_BASE}/khanh-hoa.webp`;
   if (provinceId === "khanh-hoa" && visualType === "dance-circle")
-    return "/images/landmarks/cham-dance.jpg";
-  if (provinceId === "thanh-pho-hue") return "/images/landmarks/ngo-mon.jpg";
+    return `${CDN_LANDMARKS_BASE}/cham-dance.webp`;
+  if (provinceId === "thanh-pho-hue") return `${CDN_LANDMARKS_BASE}/ngo-mon.webp`;
   if (provinceId === "thanh-hoa" && visualType === "historical-relic")
-    return "/images/landmarks/lam-kinh-relic.jpg";
+    return `${CDN_LANDMARKS_BASE}/lam-kinh-relic.webp`;
   if (visualType === "dugout-canoe" && provinceId === "dak-lak")
-    return "/images/landmarks/lak-lake.jpg";
+    return `${CDN_LANDMARKS_BASE}/lak-lake.webp`;
 
   return getProvinceImage(provinceId);
 }

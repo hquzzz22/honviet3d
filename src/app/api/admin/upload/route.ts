@@ -3,6 +3,7 @@ import { verifyAdminRequest } from "@/lib/admin-auth";
 import { isR2Configured, uploadBufferToR2 } from "@/lib/r2-storage";
 import fs from "fs/promises";
 import path from "path";
+import sharp from "sharp";
 
 type MediaFolder = "images" | "audio" | "videos";
 
@@ -127,7 +128,25 @@ export async function POST(req: NextRequest) {
     }
 
     const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
+    let buffer: Buffer = Buffer.from(bytes);
+    let finalExt = meta.ext;
+    let finalContentType = meta.contentType;
+
+    // Tự động tối ưu & chuyển ảnh tải lên (JPG/PNG/WEBP) sang WebP nhẹ trước khi đẩy lên R2 CDN
+    const shouldConvertToWebp =
+      meta.folder === "images" &&
+      meta.contentType !== "image/svg+xml" &&
+      meta.contentType !== "image/gif";
+
+    if (shouldConvertToWebp) {
+      buffer = await sharp(buffer)
+        .rotate()
+        .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82, effort: 4 })
+        .toBuffer();
+      finalExt = ".webp";
+      finalContentType = "image/webp";
+    }
 
     const safeBaseName =
       path
@@ -140,7 +159,7 @@ export async function POST(req: NextRequest) {
         .replace(/^-+|-+$/g, "")
         .slice(0, 36) || "media";
 
-    const fileName = `${safeBaseName}-${Date.now()}${meta.ext}`;
+    const fileName = `${safeBaseName}-${Date.now()}${finalExt}`;
 
     // Ưu tiên đẩy thẳng lên Cloudflare R2 (không ghi vào ổ cứng máy chủ)
     if (isR2Configured()) {
@@ -148,7 +167,7 @@ export async function POST(req: NextRequest) {
         buffer,
         folder: meta.folder,
         fileName,
-        contentType: meta.contentType,
+        contentType: finalContentType,
       });
 
       return NextResponse.json({
@@ -158,9 +177,9 @@ export async function POST(req: NextRequest) {
         storage: "r2",
         folder: meta.folder,
         fileName,
-        size: file.size,
-        mimeType: meta.contentType,
-        message: "Đã tải tệp lên Cloudflare R2 thành công!",
+        size: buffer.byteLength,
+        mimeType: finalContentType,
+        message: "Đã tối ưu và tải tệp lên Cloudflare R2 thành công!",
       });
     }
 
@@ -175,8 +194,8 @@ export async function POST(req: NextRequest) {
       storage: "local",
       folder: meta.folder,
       fileName,
-      size: file.size,
-      mimeType: meta.contentType,
+      size: buffer.byteLength,
+      mimeType: finalContentType,
       message: "Tải tệp lên thành công!",
     });
   } catch (error: unknown) {

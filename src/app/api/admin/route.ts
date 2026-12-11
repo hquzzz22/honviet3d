@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     const savedMusicUrl = (musicDoc?.bgMusicUrl || "").trim();
     const savedMusicMode: "default" | "custom" =
       musicDoc?.bgMusicMode === "custom" ||
-      (!musicDoc?.bgMusicMode && Boolean(savedMusicUrl))
+        (!musicDoc?.bgMusicMode && Boolean(savedMusicUrl))
         ? "custom"
         : "default";
 
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
         title: (musicDoc?.bgMusicTitle || "").trim(),
         volume:
           typeof musicDoc?.bgMusicVolume === "number" &&
-          Number.isFinite(musicDoc.bgMusicVolume)
+            Number.isFinite(musicDoc.bgMusicVolume)
             ? Math.min(0.9, Math.max(0.05, musicDoc.bgMusicVolume))
             : 0.28,
       },
@@ -126,9 +126,9 @@ export async function POST(req: NextRequest) {
               coreValues: Array.isArray(updates.coreValues)
                 ? updates.coreValues
                 : String(updates.coreValues || "")
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean),
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
               summary: updates.summary,
               questHint: updates.questHint,
               heroImage: updates.heroImage,
